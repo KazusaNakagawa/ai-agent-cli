@@ -216,10 +216,14 @@ reverse direction (the host refreshes first and the container then fails) is not
 To repeat it, for example after changing how the container logs in. It needs no waiting,
 but **be ready to log in again on the host**:
 
-1. `docker/sync-claude-auth.sh`, then `docker compose up -d`.
+1. Start from a clean state, so the container cannot keep a login from an earlier run:
+   `docker compose down`, then `docker volume rm brief-lens_claude-state` if it exists
+   (this deletes the container's Claude transcripts, which the Monitor screen reads).
+   Then `docker/sync-claude-auth.sh` and `docker compose up -d`.
 2. `docker/verify-token-refresh.sh --yes`. It marks the container's login as expired,
    makes one small Claude call, and reports whether the token was refreshed and whether
-   the refresh token changed. It prints no token.
+   the refresh token changed. It prints no token, and stops if the container's login is not
+   the one just exported.
 3. On the host, run `claude` and send one message. Being asked to log in means the host
    login broke. A normal answer is not yet a pass: wait until the host's own token has
    expired (several hours) and try again.

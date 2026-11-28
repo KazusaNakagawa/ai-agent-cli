@@ -14,12 +14,15 @@ const skip = !checkout || spawnSync("python3", ["--version"]).status !== 0
 const ACCESS = "SECRET-ACCESS"
 const REFRESH = "SECRET-REFRESH"
 
-// `claude` is what the fake does when called: "refresh", "nothing" or "fail".
-function run(args, claude = "refresh") {
+// `claude` is what the fake does when called: "refresh", "refresh-then-fail",
+// "nothing" or "fail". `exported` is the refresh token in the host export.
+function run(args, claude = "refresh", exported = REFRESH) {
   const dir = mkdtempSync(join(tmpdir(), "verify-refresh-"))
   try {
     const cred = join(dir, "cred.json")
-    writeFileSync(cred, JSON.stringify({ claudeAiOauth: { accessToken: ACCESS, refreshToken: REFRESH, expiresAt: Date.now() + 3_600_000 } }))
+    const expiry = Date.now() + 3_600_000
+    writeFileSync(cred, JSON.stringify({ claudeAiOauth: { accessToken: ACCESS, refreshToken: REFRESH, expiresAt: expiry } }))
+    writeFileSync(join(dir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { refreshToken: exported } }))
     const calls = join(dir, "calls")
     const bin = (name, body) => {
       writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`)
@@ -28,16 +31,17 @@ function run(args, claude = "refresh") {
     // Drop everything up to the service name, then run the rest locally.
     bin("docker", `echo "$*" >> "${calls}"\nwhile [ "$1" != brief-lens ]; do shift; done; shift\nexec "$@"`)
     const refresh = `python3 -c 'import json,time;p="${cred}";d=json.load(open(p));d["claudeAiOauth"].update(refreshToken="new",expiresAt=int(time.time()*1000)+3600000);json.dump(d,open(p,"w"))'\necho OK`
-    bin("claude", claude === "refresh" ? refresh : claude === "fail" ? "exit 1" : "echo OK")
+    const behaviours = { refresh, "refresh-then-fail": `${refresh}\necho "rate limited"\nexit 1`, fail: "exit 1", nothing: "echo OK" }
+    bin("claude", behaviours[claude])
     const res = spawnSync("sh", [script, ...args], {
-      env: { PATH: `${dir}:${process.env.PATH}`, BRIEF_LENS_CRED_PATH: cred },
+      env: { PATH: `${dir}:${process.env.PATH}`, BRIEF_LENS_CRED_PATH: cred, BRIEF_LENS_AUTH_DIR: dir },
       encoding: "utf8",
     })
     return {
       status: res.status,
       output: res.stdout + res.stderr,
       called: existsSync(calls),
-      expiresAt: JSON.parse(readFileSync(cred, "utf8")).claudeAiOauth.expiresAt,
+      restored: JSON.parse(readFileSync(cred, "utf8")).claudeAiOauth.expiresAt === expiry,
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -64,10 +68,31 @@ test("fails when the container did not refresh", { skip }, () => {
   const r = run(["--yes"], "nothing")
   assert.notEqual(r.status, 0)
   assert.match(r.output, /refreshed: no/)
+  // Left expired, the app would refresh later, long after the check ended.
+  assert.equal(r.restored, true)
 })
 
 test("fails when the claude call fails", { skip }, () => {
   const r = run(["--yes"], "fail")
   assert.notEqual(r.status, 0)
   assert.match(r.output, /claude call failed/)
+  assert.equal(r.restored, true)
+})
+
+test("still reports the refresh when the call fails afterwards", { skip }, () => {
+  const r = run(["--yes"], "refresh-then-fail")
+  assert.notEqual(r.status, 0)
+  assert.match(r.output, /claude call failed/)
+  assert.match(r.output, /rate limited/)
+  assert.match(r.output, /refreshed: yes/)
+  assert.match(r.output, /\/login/)
+  assert.equal(r.restored, false)
+})
+
+test("aborts when the container holds another login than the host export", { skip }, () => {
+  const r = run(["--yes"], "refresh", "from-an-earlier-run")
+  assert.notEqual(r.status, 0)
+  assert.match(r.output, /not the one in the host export/)
+  assert.doesNotMatch(r.output, /refreshed:/)
+  assert.equal(r.restored, true)
 })

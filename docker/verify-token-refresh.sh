@@ -18,40 +18,60 @@ fi
 
 cd "$(dirname "$0")/.."
 CRED="${BRIEF_LENS_CRED_PATH:-/home/node/.claude/.credentials.json}"
+EXPORT="${BRIEF_LENS_AUTH_DIR:-$HOME/.brief-lens-docker/claude-auth}/.credentials.json"
 
 in_container() {
   docker compose exec -T -u node brief-lens "$@"
 }
 
-# Prints "<hash of the refresh token> <1 if the access token is unexpired>".
-state() {
-  in_container python3 -c '
+# Prints "<hash of the refresh token> <access token expiry in ms> <1 if unexpired>".
+STATE_PY='
 import hashlib, json, sys, time
 o = json.load(open(sys.argv[1]))["claudeAiOauth"]
-print(hashlib.sha256(o["refreshToken"].encode()).hexdigest(), int(o["expiresAt"] / 1000 > time.time()))
-' "$CRED"
-}
+e = o.get("expiresAt", 0)
+print(hashlib.sha256(o["refreshToken"].encode()).hexdigest(), e, int(e / 1000 > time.time()))
+'
 
-before="$(state)"
-
-in_container python3 -c '
+set_expiry() {
+  in_container python3 -c '
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
-d["claudeAiOauth"]["expiresAt"] = 1000
+d["claudeAiOauth"]["expiresAt"] = int(sys.argv[2])
 json.dump(d, open(p, "w"))
-' "$CRED"
+' "$CRED" "$1"
+}
 
-if ! in_container claude -p "Reply with OK" --model haiku </dev/null >/dev/null; then
-  echo "verify-token-refresh: the claude call failed in the container." >&2
+before="$(in_container python3 -c "$STATE_PY" "$CRED")"
+before_hash="${before%% *}"
+before_expiry="$(echo "$before" | cut -d' ' -f2)"
+
+# A login left in the volume by an earlier run is another token chain: refreshing
+# it says nothing about the host and could make a broken design look fixed.
+exported="$(python3 -c "$STATE_PY" "$EXPORT")" || {
+  echo "verify-token-refresh: cannot read the host export; run docker/sync-claude-auth.sh first." >&2
+  exit 1
+}
+if [ "${exported%% *}" != "$before_hash" ]; then
+  echo "verify-token-refresh: the container's login is not the one in the host export." >&2
+  echo "  Clean up and start again (see the guide, \"Token refresh check\")." >&2
   exit 1
 fi
 
-after="$(state)"
+set_expiry 1000
 
+# A call can refresh the token and then fail, so read the result either way.
+call=0
+in_container claude -p "Reply with OK" --model haiku </dev/null >&2 || call=$?
+[ "$call" = 0 ] || echo "verify-token-refresh: the claude call failed in the container (exit $call)." >&2
+
+after="$(in_container python3 -c "$STATE_PY" "$CRED")"
 rotated=no
-[ "${before% *}" != "${after% *}" ] && rotated=yes
-if [ "${after#* }" != 1 ]; then
+[ "${after%% *}" != "$before_hash" ] && rotated=yes
+
+if [ "$rotated" = no ] && [ "${after##* }" != 1 ]; then
+  # Left expired, the app's next call would refresh long after this check.
+  set_expiry "$before_expiry"
   echo "refreshed: no"
   exit 1
 fi
@@ -63,3 +83,4 @@ echo "  Asks you to log in -> the container's refresh broke the host login (run 
 echo "  Answers normally    -> not proven yet: the host only uses its refresh token"
 echo "                         when its own access token expires."
 echo "Record the result, then clean up (see the guide)."
+[ "$call" = 0 ] || exit 1

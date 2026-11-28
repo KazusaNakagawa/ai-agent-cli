@@ -51,13 +51,6 @@ test("copies a valid login with owner-only modes and never prints the token", { 
   assert.ok(!r.output.includes(SECRET))
 })
 
-test("an expired access token is copied with a warning", { skip }, () => {
-  const r = run(login({ expiresAt: 1000 }))
-  assert.equal(r.status, 0, r.output)
-  assert.equal(r.copied, true)
-  assert.match(r.output, /expired/)
-})
-
 test("refuses a login without a refresh token", { skip }, () => {
   const r = run(JSON.stringify({ claudeAiOauth: { accessToken: SECRET } }))
   assert.equal(r.status, 1)
@@ -130,4 +123,40 @@ test("an output directory the user cannot write explains what to do", { skip: !p
     chmodSync(join(home, "out"), 0o700)
     rmSync(home, { recursive: true, force: true })
   }
+})
+
+// A stubbed `uname` takes the file-reading branch on any POSIX host.
+function runAsLinux(credentials) {
+  const home = mkdtempSync(join(tmpdir(), "sync-auth-linux-"))
+  try {
+    const bin = join(home, "bin")
+    mkdirSync(bin)
+    writeFileSync(join(bin, "uname"), "#!/bin/sh\necho Linux\n", { mode: 0o755 })
+    mkdirSync(join(home, ".claude"))
+    writeFileSync(join(home, ".claude", ".credentials.json"), credentials)
+    const out = join(home, "out")
+    const res = spawnSync("bash", [script], {
+      env: { PATH: `${bin}:${process.env.PATH}`, HOME: home, BRIEF_LENS_AUTH_DIR: out },
+      encoding: "utf8",
+    })
+    return { status: res.status, output: res.stdout + res.stderr, copied: existsSync(join(out, ".credentials.json")) }
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+}
+
+test("an expired access token is not exported", { skip: !posix || !hasPython }, () => {
+  // The container would refresh on its first call and log the host out (#636).
+  const r = runAsLinux(login({ expiresAt: 1000 }))
+  assert.equal(r.status, 1, r.output)
+  assert.equal(r.copied, false)
+  assert.match(r.output, /expired/)
+  assert.ok(!r.output.includes(SECRET))
+})
+
+test("a successful export warns that the host login can break", { skip: !posix || !hasPython }, () => {
+  const r = runAsLinux(login())
+  assert.equal(r.status, 0, r.output)
+  assert.match(r.output, /#636/)
+  assert.ok(!r.output.includes(SECRET))
 })
