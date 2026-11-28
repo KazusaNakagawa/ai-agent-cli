@@ -118,7 +118,7 @@ docker/sync-claude-auth.sh   # export the host's Claude login (again whenever it
 docker compose up --build   # then open http://localhost:3000
 ```
 
-The Web UI is published to the host's loopback only. Design, security notes and what is not verified yet: [docs/guides/docker.md](docs/guides/docker.md).
+The Web UI is published to the host's loopback only. Design, security notes and what is not verified yet: [docs/guides/docker.md](docs/guides/docker.md). **Known issue:** a token refresh in the container logs the host `claude` out ([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)).
 
 ### From source
 

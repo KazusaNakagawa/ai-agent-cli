@@ -6,8 +6,14 @@ OAuth login (paid Claude plan) as the one on the host.
 
 > **Status:** written for [#622](https://github.com/KazusaNakagawa/ai-agent-cli/issues/622).
 > A briefing run and a Q&A chat work on a macOS host with Rancher Desktop. Docker Desktop
-> and token refresh are still unproven — see
+> is still unproven, and token refresh breaks the host login (below) — see
 > [Verification status](#verification-status).
+
+> **Warning: using this can log the host `claude` out** ([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)).
+> The container works on a copy of your host login. When it refreshes the token, the host's
+> copy stops working and the host `claude` asks for `/login`. Until this is fixed, run the
+> container only if you can accept that, and
+> [remove the container's login](#security-posture) when you are done.
 
 ## Quick start
 
@@ -199,11 +205,29 @@ Still to prove:
 
 1. Docker Desktop. It publishes ports through its own VM, so repeat the checks above there.
 2. A look from another device on the LAN (`http://<host-ip>:3000` should be refused).
-3. **Token refresh.** The access token expires after several hours, and the CLI renews
-   it with the refresh token. If the refresh token rotates, a refresh inside the
-   container could leave the host's Keychain copy stale. Watch whether the host `claude`
-   still works after the container has refreshed. If it does not, the fix is to keep
-   refreshing on the host only and re-run the sync script.
+
+## Token refresh check
+
+**Result (2026-11-29, macOS, Rancher Desktop): the host login breaks.** After a forced
+refresh in the container, which returned a new access token and a new refresh token, the
+host `claude` required `/login`. A natural expiry is expected to behave the same way. The
+reverse direction (the host refreshes first and the container then fails) is not tested.
+
+To repeat it, for example after changing how the container logs in. It needs no waiting,
+but **be ready to log in again on the host**:
+
+1. `docker/sync-claude-auth.sh`, then `docker compose up -d`.
+2. `docker/verify-token-refresh.sh --yes`. It marks the container's login as expired,
+   makes one small Claude call, and reports whether the token was refreshed and whether
+   the refresh token changed. It prints no token.
+3. On the host, run `claude` and send one message. Being asked to log in means the host
+   login broke. A normal answer is not yet a pass: wait until the host's own token has
+   expired (several hours) and try again.
+4. Clean up: `docker compose down`, `docker volume rm brief-lens_claude-state`,
+   `rm -r ~/.brief-lens-docker/claude-auth`.
+
+Do not restart the container between steps 1 and 3: a newer host export would replace the
+container's login.
 
 ## Troubleshooting
 
@@ -213,6 +237,7 @@ Still to prove:
 | `sync-claude-auth: ... exists but you cannot write to it` | Compose created the folder as root on an earlier run. `sudo rm -r` it, then run the script before `docker compose`. |
 | `no Claude credentials at /run/claude-auth/...` in the log | Run `docker/sync-claude-auth.sh`, then `docker compose restart`. |
 | `keeping the container's login (the host export is not newer)` after a host re-login | The container holds a login that expires later than the export. To force the export: `docker compose exec -u node brief-lens rm /home/node/.claude/.credentials.json`, then `docker compose restart`. |
+| The host `claude` asks for `/login` after using the container | The container refreshed the shared login ([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)). Run `/login` on the host. |
 | Requests fail with an auth error after some hours | The exported token expired. Run `claude` on the host, re-run `docker/sync-claude-auth.sh`, restart the container. |
 | `port is already allocated` | Another process uses 3000: `BRIEF_LENS_PORT=3100 docker compose up`. |
 | The log says `localhost:3000` although you set `BRIEF_LENS_PORT` | The log shows the port inside the container. Open the host port you set. |
