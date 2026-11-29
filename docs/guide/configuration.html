@@ -49,7 +49,7 @@
     <tr><td><code>model</code></td><td>Claude Code CLI に渡すモデル</td><td>—</td></tr>
     <tr><td><code>fallback_model</code></td><td>メインのモデルが混雑・利用不可のときに切り替えるモデル（カンマ区切りで複数可）</td><td>—</td></tr>
     <tr><td><code>obsidian</code></td><td>Obsidian の Vault との連携（ジャーナルの書き出しなど）。<code>vault_path</code>・<code>journal_subdir</code>・<code>exclude_dirs</code></td><td>—</td></tr>
-    <tr><td><code>journal_chat</code></td><td>ジャーナルのブレインストーミングで、Claude にファイルの書き込みを許すフォルダー（<code>trusted_write_dirs</code>）</td><td>—</td></tr>
+    <tr><td><code>journal_chat</code></td><td>ジャーナルのブレインストーミングで、Claude にファイルの書き込みを許すフォルダー（<code>trusted_write_dirs</code>）。絶対パスか <code>~</code> で指定します。アプリ本体、データの保存場所、<code>~/.claude</code> と重なるフォルダー（それらを含む親フォルダーも）は無視されます</td><td>—</td></tr>
     <tr><td><code>speech</code></td><td>読み上げ用の原稿。<code>audio</code> を <code>true</code> にすると macOS の <code>say</code> で音声ファイルも作る。<code>voice</code>・<code>max_chars</code></td><td>—</td></tr>
     <tr><td><code>slides</code></td><td>スライド（Marp）の設定。<code>max_claims</code> は 1 枚に載せる論点の数</td><td>—</td></tr>
   </tbody>

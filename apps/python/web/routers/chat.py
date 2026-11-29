@@ -68,6 +68,7 @@ from src import credentials as cred_mod
 from src import journal_store
 from src import state as state_mod
 from src.chat_session import build_cmd, build_journal_cmd
+from src.private_files import ensure_private_dir
 from src.claude_runner import build_env
 from src.claude_stream import StreamState, consume_stream_line
 from src.local_llm.briefing_index import retrieve_briefing_context
@@ -222,6 +223,53 @@ class ChatPostResponse(BaseModel):
     status: str
 
 
+def _journal_workdir() -> Path:
+    """Fresh, empty, owner-only working directory for a Journal chat turn (#639).
+
+    ``acceptEdits`` auto-approves writes in the working directory, which would
+    otherwise be the app source the server runs. Emptied on every turn so nothing
+    a previous turn wrote (settings, CLAUDE.md) is picked up; the CLI keys saved
+    sessions on the path, which stays the same.
+    """
+    workdir = paths.STATE_DIR / "journal-chat"
+    if workdir.is_symlink() or workdir.is_file():
+        workdir.unlink()
+    elif workdir.exists():
+        shutil.rmtree(workdir)
+    ensure_private_dir(workdir)
+    return workdir
+
+
+def _safe_trusted_dirs(dirs: list[str]) -> list[str]:
+    """Drop trusted write directories that overlap the app or its secrets (#639).
+
+    Overlap counts both ways: inside a protected directory, or containing one.
+    """
+    home = Path.home()
+    protected = [
+        p.resolve()
+        for p in (
+            paths.APP_ROOT,
+            paths.APP_ROOT.parents[1],  # the checkout, or the installed package
+            paths.DATA_HOME,
+            paths.STATE_DIR,
+            home / ".ai-agent",
+            home / ".claude",
+        )
+    ]
+    safe = []
+    for raw in dirs:
+        path = Path(raw)
+        target = path.resolve()
+        if path.is_absolute() and not any(
+            target.is_relative_to(p) or p.is_relative_to(target) for p in protected
+        ):
+            safe.append(raw)
+        else:
+            logger.warning("journal chat: ignoring unsafe trusted_write_dirs entry %s", raw)
+    return safe
+
+
 def _sse_event(content: str, event: str | None = None) -> bytes:
     """Build a well-formed SSE event from possibly multi-line content.
 
@@ -243,6 +291,7 @@ def _run_chat_job(
     env: dict[str, str],
     label: str,
     image_message: str | None = None,
+    cwd: Path | None = None,
 ) -> None:
     """Background task: drive the claude subprocess to completion and
     append each stdout line into the job's replay buffer.
@@ -260,6 +309,7 @@ def _run_chat_job(
             stderr=subprocess.PIPE,
             stdin=stdin_mode,
             env=env,
+            cwd=cwd,
         )
         if image_message:
             if proc.stdin is not None:
@@ -505,7 +555,7 @@ def post_journal_chat(
     sessions_dir.mkdir(parents=True, exist_ok=True)
     session_file = sessions_dir / today
 
-    trusted_write_dirs = config.get_journal_chat_trusted_write_dirs()
+    trusted_write_dirs = _safe_trusted_dirs(config.get_journal_chat_trusted_write_dirs())
     img_paths = _resolve_image_paths(body.image_paths, body.image_path)
     image_message: str | None = None
     if img_paths:
@@ -516,7 +566,11 @@ def post_journal_chat(
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()
-    background_tasks.add_task(_run_chat_job, job.job_id, cmd, session_file, env, "journal", image_message)
+    # Only user settings: the working directory is writable by the turn itself.
+    cmd += ["--setting-sources", "user"]
+    background_tasks.add_task(
+        _run_chat_job, job.job_id, cmd, session_file, env, "journal", image_message, _journal_workdir()
+    )
     return ChatPostResponse(job_id=job.job_id, status=job.status)
 
 
