@@ -564,7 +564,8 @@ def post_journal_chat(
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()
-    # Only user settings: the working directory is writable by the turn itself.
+    # Only user settings: project and local settings in or above the working
+    # directory must not widen what the turn may do.
     cmd += ["--setting-sources", "user"]
     background_tasks.add_task(
         _run_chat_job, job.job_id, cmd, session_file, env, "journal", image_message, _journal_workdir()
