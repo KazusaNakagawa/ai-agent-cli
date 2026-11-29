@@ -67,7 +67,7 @@
 </ul>
 <div class="callout">
   <span class="callout__title">ブレインストーミングで使えるツールは限られています。</span>
-  使えるのは Web 検索だけで、コマンドの実行、claude.ai のコネクタ、スキルは使えません。Claude にファイルを保存させたい場合は、<a href="configuration.html"><code>journal_chat.trusted_write_dirs</code></a> にフォルダーを指定します。指定すると、ファイルの読み書きが使えるようになり、アプリが許可する範囲はそのフォルダーの中です。ただし、手元の Claude Code のユーザー設定（<code>permissions.allow</code>）で <code>Read</code> などを許可していると、その許可も効くため、フォルダーの外のファイルを読める場合があります。ファイル名だけでの保存は失敗するので、保存先はそのフォルダーの中を指定します。
+  使えるのは Web 検索だけで、コマンドの実行、claude.ai のコネクタ、スキルは使えません。Claude にファイルを保存させたい場合は、<a href="configuration.html"><code>journal_chat.trusted_write_dirs</code></a> にフォルダーを指定します。指定すると、そのフォルダーの中だけでファイルの読み書きができます。このとき Claude Code のユーザー設定は読み込まないので、設定で許可していてもフォルダーの外には届きません。引き継ぐのは <code>model</code> の指定だけです。ユーザー設定の <code>permissions.deny</code> も効かないため、指定するフォルダーには Claude に読まれたくないファイル（<code>.env</code> など）を置かないでください。ファイル名だけでの保存は失敗するので、保存先はそのフォルダーの中を指定します。
 </div>
 
 <h2 id="trash">削除とゴミ箱</h2>

@@ -329,7 +329,7 @@ Notion 認証情報が揃っていれば回答確定ごとに**自動発火**す
 `local_saved: true` が返ると、Q&A 画面（分割ビュー）は開いている md だけを 1 回だけ再取得して
 右ペインを更新する（ポーリングではなくイベント駆動 / Issue #436）。
 
-エントリポイント: `apps/python/web/routers/chat.py:651`（POST）/ `:607`（ローカル md 追記）
+エントリポイント: `apps/python/web/routers/chat.py` の `post_chat_notion_import` / `_append_to_local_briefing`
 
 ```mermaid
 sequenceDiagram
@@ -356,7 +356,7 @@ sequenceDiagram
     else claude CLI が無い
         API-->>W: 502 claude CLI not found（同上）
     else 実行
-        API->>CLI: subprocess.run（notion-import スキル）
+        API->>CLI: subprocess.run（SKILL.md を渡す・設定は読まない・使い捨ての作業ディレクトリ）
         CLI->>MCP: 当日ブリーフィングページを検索
         MCP->>N: query / append blocks
         N-->>MCP: page URL
@@ -367,7 +367,7 @@ sequenceDiagram
         else 異常終了 / タイムアウト
             CLI-->>API: エラー
             API-->>W: 502
-        else 成功
+        else 成功（ページ更新ツールが成功した場合のみ）
             CLI-->>API: page URL
             API-->>W: 200 url + local_path / local_saved / local_error
         end

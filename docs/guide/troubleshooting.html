@@ -69,7 +69,7 @@
   <tbody>
     <tr><td><span class="ui">過去ブリーフィングを検索</span> を入れるとエラーになる</td><td>この機能はローカル LLM（Ollama + Chroma）の索引を使います。Ollama が動いていないか、索引がまだありません。チェックを外せば通常どおり質問できます。</td></tr>
     <tr><td>Journal で <span class="ui">Brainstorm</span> を押せない、または「No journal entries yet」と出る</td><td>ジャーナルが 1 件もありません。入力欄に書いて <span class="ui">Save</span> を押し、最初のエントリを作ってください（<a href="journal.html#write">書き留める（Save）</a>）。</td></tr>
-    <tr><td>Notion への追記が <span class="ui">追記を再試行</span> になる</td><td>Notion の認証情報か、Claude Code の <code>/notion-import</code> スキルを確認してください。ローカルの Markdown への追記は別に行われています。</td></tr>
+    <tr><td>Notion への追記が <span class="ui">追記を再試行</span> になる</td><td>Notion の認証情報か、<code>~/.claude/skills/notion-import/</code> のスキルを確認してください。追記先は、タイトルが <code>マーケットブリーフィング — YYYY-MM-DD</code> のページです。タイトルを変えたページには追記されません。ローカルの Markdown への追記は別に行われています。</td></tr>
   </tbody>
 </table></div>
 
