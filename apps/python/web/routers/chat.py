@@ -647,6 +647,7 @@ class ChatNotionImportBody(BaseModel):
 # adds approvals, and the operator's settings may already allow `Bash(*)` — and
 # only the skill's three Notion MCP tools are pre-approved.
 NOTION_IMPORT_BUILTIN_TOOLS = ("Write", "Read")
+NOTION_UPDATE_TOOL = "mcp__claude_ai_Notion__notion-update-page"
 NOTION_IMPORT_MCP_TOOLS = (
     "mcp__claude_ai_Notion__notion-search",
     "mcp__claude_ai_Notion__notion-create-pages",
@@ -705,6 +706,30 @@ def _extract_final_text(stream_json_stdout: str) -> str:
         if obj.get("type") == "result":
             final = obj.get("result", "") or ""
     return final
+
+
+def _page_was_updated(stream_json_stdout: str) -> bool:
+    """True when a Notion page update actually succeeded in the run.
+
+    The final text is not evidence: a run that stopped without writing still
+    names pages by URL.
+    """
+    updates: set[str] = set()
+    for line in stream_json_stdout.splitlines():
+        try:
+            obj = json.loads(line)
+            content = obj["message"]["content"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        for block in content if isinstance(content, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use" and block.get("name") == NOTION_UPDATE_TOOL:
+                updates.add(block.get("id"))
+            elif block.get("type") == "tool_result" and block.get("tool_use_id") in updates:
+                if not block.get("is_error"):
+                    return True
+    return False
 
 
 def _append_to_local_briefing(date: str, question: str, answer: str) -> Path:
@@ -955,7 +980,7 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
 
     final_text = _extract_final_text(result.stdout)
     url_match = NOTION_URL_RE.search(final_text)
-    if not url_match:
+    if not url_match or not _page_was_updated(result.stdout):
         # The skill ran but didn't surface a Notion URL — most commonly because
         # the target briefing page doesn't exist. SKILL.md explicitly tells the
         # model to "stop and report" in that case, so we map this to 404 and
@@ -965,7 +990,7 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
         raise HTTPException(
             status_code=404,
             detail=_with_local_note(
-                f"No Notion briefing page found for {body.date} "
+                f"Nothing was added to Notion for {body.date} "
                 f"(skill report: {report}).",
                 local_path,
                 local_error,

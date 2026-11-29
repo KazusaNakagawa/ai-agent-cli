@@ -751,6 +751,17 @@ def _stream_json_result(text: str) -> str:
     return _json.dumps({"type": "result", "subtype": "success", "result": text}) + "\n"
 
 
+def _stream_json_appended(text: str, *, is_error: bool = False, tool: str = "notion-update-page") -> str:
+    """A run that called a Notion tool and then printed ``text``."""
+    import json as _json
+    name = f"mcp__claude_ai_Notion__{tool}"
+    records = [
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": name, "input": {}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": is_error}]}},
+    ]
+    return "".join(_json.dumps(r) + "\n" for r in records) + _stream_json_result(text)
+
+
 def _fake_run_factory(stdout: str = "", stderr: str = "", returncode: int = 0):
     """Return a fake subprocess.run that records the call and returns a
     CompletedProcess-shaped object. The first positional arg (cmd list) is
@@ -806,7 +817,7 @@ async def test_chat_notion_import_success_invokes_skill_and_extracts_url(
     _seed_notion_creds()
     page_url = "https://www.notion.so/created-page-abc123"
     factory = _fake_run_factory(
-        stdout=_stream_json_result(
+        stdout=_stream_json_appended(
             f"追記しました。\nNotion: {page_url}\n保存: output/chat-2026-05-30_2026-05-30.md"
         ),
         returncode=0,
@@ -880,7 +891,7 @@ async def test_chat_notion_import_appends_to_local_briefing(
     existing = local_briefing_dir / "briefing_2026-05-30.md"
     existing.write_text("# 既存ブリーフィング\n", encoding="utf-8")
     factory = _fake_run_factory(
-        stdout=_stream_json_result("done https://www.notion.so/abc"),
+        stdout=_stream_json_appended("done https://www.notion.so/abc"),
         returncode=0,
     )
     monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
@@ -905,7 +916,7 @@ async def test_chat_notion_import_creates_local_briefing_when_missing(
     """When no briefing file exists for the date, it is created with the Q&A."""
     _seed_notion_creds()
     factory = _fake_run_factory(
-        stdout=_stream_json_result("done https://www.notion.so/abc"),
+        stdout=_stream_json_appended("done https://www.notion.so/abc"),
         returncode=0,
     )
     monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
@@ -929,7 +940,7 @@ async def test_chat_notion_import_appends_locally_twice_for_two_saves(
     overwriting each other."""
     _seed_notion_creds()
     factory = _fake_run_factory(
-        stdout=_stream_json_result("done https://www.notion.so/abc"),
+        stdout=_stream_json_appended("done https://www.notion.so/abc"),
         returncode=0,
     )
     monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
@@ -956,7 +967,7 @@ async def test_chat_notion_import_reports_local_failure_in_response(
 
     _seed_notion_creds()
     factory = _fake_run_factory(
-        stdout=_stream_json_result("done https://www.notion.so/abc"),
+        stdout=_stream_json_appended("done https://www.notion.so/abc"),
         returncode=0,
     )
     monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
@@ -1621,7 +1632,7 @@ async def test_chat_notion_import_moves_only_markdown_output_out(
         (out / "evil.py").write_text("x", encoding="utf-8")
         (out / "link.md").symlink_to(outside)
         (Path(kwargs["cwd"]) / "stray.md").write_text("x", encoding="utf-8")
-        return _fake_run_factory(stdout=_stream_json_result("https://www.notion.so/p1"))(cmd, **kwargs)
+        return _fake_run_factory(stdout=_stream_json_appended("https://www.notion.so/p1"))(cmd, **kwargs)
 
     monkeypatch.setattr("web.routers.chat.subprocess.run", run)
     monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
@@ -1652,3 +1663,28 @@ async def test_chat_notion_import_502_when_the_skill_is_not_installed(
     assert "notion-import" in response.json()["detail"]
     assert "saved locally" in response.json()["detail"]
     assert factory.calls == []
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        # Stopped without writing, but linked a near-miss page (what happened).
+        _stream_json_result("追記していません。候補: https://www.notion.so/near-miss"),
+        _stream_json_appended("失敗: https://www.notion.so/p1", is_error=True),
+        _stream_json_appended("作成のみ: https://www.notion.so/p1", tool="notion-create-pages"),
+        _stream_json_appended("検索のみ: https://www.notion.so/p1", tool="notion-search"),
+    ],
+)
+async def test_chat_notion_import_is_not_success_without_a_page_update(
+    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir, stdout
+):
+    _seed_notion_creds()
+    monkeypatch.setattr("web.routers.chat.subprocess.run", _fake_run_factory(stdout=stdout))
+    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
+
+    response = await authed_client.post(
+        "/api/chat/notion-import", json={"date": "2026-05-30", "question": "q", "answer": "a"}
+    )
+
+    assert response.status_code == 404
+    assert "saved locally" in response.json()["detail"]
