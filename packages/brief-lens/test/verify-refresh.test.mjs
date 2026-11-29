@@ -15,14 +15,13 @@ const ACCESS = "SECRET-ACCESS"
 const REFRESH = "SECRET-REFRESH"
 
 // `claude` is what the fake does when called: "refresh", "refresh-then-fail",
-// "nothing" or "fail". `exported` is the refresh token in the host export.
-function run(args, claude = "refresh", exported = REFRESH) {
+// "nothing" or "fail".
+function run(args, claude = "refresh") {
   const dir = mkdtempSync(join(tmpdir(), "verify-refresh-"))
   try {
     const cred = join(dir, "cred.json")
     const expiry = Date.now() + 3_600_000
     writeFileSync(cred, JSON.stringify({ claudeAiOauth: { accessToken: ACCESS, refreshToken: REFRESH, expiresAt: expiry } }))
-    writeFileSync(join(dir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { refreshToken: exported } }))
     const calls = join(dir, "calls")
     const bin = (name, body) => {
       writeFileSync(join(dir, name), `#!/bin/sh\n${body}\n`)
@@ -34,7 +33,7 @@ function run(args, claude = "refresh", exported = REFRESH) {
     const behaviours = { refresh, "refresh-then-fail": `${refresh}\necho "rate limited"\nexit 1`, fail: "exit 1", nothing: "echo OK" }
     bin("claude", behaviours[claude])
     const res = spawnSync("sh", [script, ...args], {
-      env: { PATH: `${dir}:${process.env.PATH}`, BRIEF_LENS_CRED_PATH: cred, BRIEF_LENS_AUTH_DIR: dir },
+      env: { PATH: `${dir}:${process.env.PATH}`, BRIEF_LENS_CRED_PATH: cred },
       encoding: "utf8",
     })
     return {
@@ -87,12 +86,4 @@ test("still reports the refresh when the call fails afterwards", { skip }, () =>
   assert.match(r.output, /refreshed: yes/)
   assert.match(r.output, /\/login/)
   assert.equal(r.restored, false)
-})
-
-test("aborts when the container holds another login than the host export", { skip }, () => {
-  const r = run(["--yes"], "refresh", "from-an-earlier-run")
-  assert.notEqual(r.status, 0)
-  assert.match(r.output, /not the one in the host export/)
-  assert.doesNotMatch(r.output, /refreshed:/)
-  assert.equal(r.restored, true)
 })

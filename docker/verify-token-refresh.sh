@@ -1,11 +1,11 @@
 #!/bin/sh
-# Manual check: does a token refresh inside the container break the host login?
-# (#636). It forces a refresh by marking the container's copy as expired, so
+# Manual check: does a token refresh inside the container leave the host login
+# alone? (#636). It forces a refresh by marking the container's login as expired, so
 # there is no need to wait for the real expiry.
 #
 #   docker/verify-token-refresh.sh --yes
 #
-# WARNING: with the current design this logs the host `claude` out.
+# If the container shares the host's login, this logs the host `claude` out.
 # Needs the running container (docker compose up -d). Never prints a token.
 # See docs/guides/docker.md, "Token refresh check".
 set -eu
@@ -18,7 +18,6 @@ fi
 
 cd "$(dirname "$0")/.."
 CRED="${BRIEF_LENS_CRED_PATH:-/home/node/.claude/.credentials.json}"
-EXPORT="${BRIEF_LENS_AUTH_DIR:-$HOME/.brief-lens-docker/claude-auth}/.credentials.json"
 
 in_container() {
   docker compose exec -T -u node brief-lens "$@"
@@ -46,18 +45,6 @@ before="$(in_container python3 -c "$STATE_PY" "$CRED")"
 before_hash="${before%% *}"
 before_expiry="$(echo "$before" | cut -d' ' -f2)"
 
-# A login left in the volume by an earlier run is another token chain: refreshing
-# it says nothing about the host and could make a broken design look fixed.
-exported="$(python3 -c "$STATE_PY" "$EXPORT")" || {
-  echo "verify-token-refresh: cannot read the host export; run docker/sync-claude-auth.sh first." >&2
-  exit 1
-}
-if [ "${exported%% *}" != "$before_hash" ]; then
-  echo "verify-token-refresh: the container's login is not the one in the host export." >&2
-  echo "  Clean up and start again (see the guide, \"Token refresh check\")." >&2
-  exit 1
-fi
-
 set_expiry 1000
 
 # A call can refresh the token and then fail, so read the result either way.
@@ -79,7 +66,7 @@ echo "refreshed: yes"
 echo "refresh token rotated: $rotated"
 echo
 echo "Now check the host: run \`claude\` there and send one message."
-echo "  Asks you to log in -> the container's refresh broke the host login (run /login)."
+echo "  Asks you to log in -> failed: the refresh broke the host login (run /login)."
 echo "  Answers normally    -> not proven yet: the host only uses its refresh token"
 echo "                         when its own access token expires."
 echo "Record the result, then clean up (see the guide)."

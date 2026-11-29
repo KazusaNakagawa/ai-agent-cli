@@ -105,9 +105,10 @@
 <p>ウィザードは、あとから <a href="settings.html#setup">Config → Setup</a> の <span class="ui">Re-run setup wizard</span> でやり直せます。やり直すときは現在の設定から始まり、セクターや地政学リスクの定義はそのまま残ります。</p>
 
 <h2 id="docker">Docker で動かす（Linux 向け）</h2>
-<p>Linux では、ホストに直接入れず Docker コンテナで動かします。コンテナ内の Claude Code CLI は、ホストの Claude ログインを使います。API キーは要りません。リポジトリを clone して、次の 2 行を実行します。</p>
-<pre><code>docker/sync-claude-auth.sh      # ホストの Claude ログインを書き出す（ログインが変わったら再実行）
-docker compose up --build</code></pre>
+<p>Linux では、ホストに直接入れず Docker コンテナで動かします。API キーは要りません。コンテナ内の Claude Code CLI に、一度だけログインします。リポジトリを clone して、次の 2 行を実行します。</p>
+<pre><code>docker compose up --build -d
+docker compose exec brief-lens claude auth login   # 初回のみ</code></pre>
+<p>表示された URL をブラウザで開いて承認し、コードをターミナルに貼り付けます。ログインはコンテナ用のボリュームに残り、ホストの Claude ログインは読み込みもコピーもしません。</p>
 <p>ブラウザで <code>http://localhost:3000</code> を開きます。初回は Python 環境をデータ用ボリュームに入れるため、数分かかります。ポートを変えるときは <code>BRIEF_LENS_PORT=3100 docker compose up</code> のように指定します。</p>
 <ul>
   <li><strong>公開範囲</strong> — Web UI はホストの <code>127.0.0.1</code> にだけ公開します。LAN の他の端末からは届かず、API は公開しません。また Web UI の API ルート（データの読み書き）は、<code>localhost</code> と <code>127.0.0.1</code> 以外の宛先（Host）へのリクエストを 403 で拒否します。画面の HTML 自体は返りますが、データは読み込めません。IP アドレスや <code>host.docker.internal</code> ではなく <code>localhost</code> で開いてください。</li>
@@ -115,12 +116,12 @@ docker compose up --build</code></pre>
   <li><strong>Monitor</strong> — コンテナ自身の Claude Code の利用分だけが表示され、ホストの利用分は含まれません。</li>
 </ul>
 <div class="callout callout--warn">
-  <span class="callout__title">コンテナを使うと、ホストの <code>claude</code> がログアウトすることがあります。</span>
-  コンテナはホストのログインのコピーを使います。コンテナがトークンを更新すると、ホストの <code>claude</code> で <code>/login</code> が必要になります（<a href="https://github.com/KazusaNakagawa/ai-agent-cli/issues/636">#636</a>）。
+  <span class="callout__title">ホストのログインをコピーする旧版を使っていた場合は、先にコピーを削除してください。</span>
+  残っていると、ホストの <code>claude</code> がログアウトすることがあります。手順は <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#quick-start">docs/guides/docker.md</a> を参照してください。
 </div>
 <div class="callout callout--warn">
   <span class="callout__title">一部の環境と操作はまだ確認できていません。</span>
-  ブリーフィングと Q&amp;A は、macOS の Rancher Desktop で動くことを確認しました。Docker Desktop での動作、LAN の別の端末から接続できないことなど、未検証の項目は <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#verification-status">docs/guides/docker.md</a> にまとめています。
+  macOS の Rancher Desktop で動作を確認しています。Docker Desktop での動作、LAN の別の端末から接続できないことなど、未検証の項目は <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#verification-status">docs/guides/docker.md</a> にまとめています。
 </div>
 
 <h2 id="side-by-side">clone したリポジトリと併用する</h2>

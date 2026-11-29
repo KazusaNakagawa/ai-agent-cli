@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 #
-# brief-lens in a container. Claude access comes from a credentials file that
-# docker/sync-claude-auth.sh prepares on the host and compose mounts read-only;
-# nothing secret is baked into the image. See docs/guides/docker.md.
+# brief-lens in a container. Claude access comes from a login made inside the
+# container and kept in a volume; nothing secret is baked into the image.
+# See docs/guides/docker.md.
 
 ARG NODE_VERSION=24
 ARG UV_VERSION=0.11.32
@@ -35,8 +35,7 @@ RUN npm install -g --no-audit --no-fund "@anthropic-ai/claude-code@${CLAUDE_CODE
 
 COPY --from=build /src/packages/brief-lens /opt/brief-lens
 COPY docker/entrypoint.sh /usr/local/bin/brief-lens-entrypoint
-COPY docker/install-claude-credentials.sh /usr/local/bin/brief-lens-install-credentials
-RUN chmod 0755 /usr/local/bin/brief-lens-entrypoint /usr/local/bin/brief-lens-install-credentials \
+RUN chmod 0755 /usr/local/bin/brief-lens-entrypoint \
  && mkdir -p /data /home/node/.claude \
  && chown node:node /data /home/node/.claude
 
@@ -48,8 +47,8 @@ ENV UV_PYTHON_PREFERENCE=only-system \
     BRIEF_LENS_RUNTIME=docker \
     CLAUDE_CODE_DISABLE_AUTOUPDATE=1
 
-# The entrypoint starts as root only to read the mounted credentials (their owner
-# is the host user, not this image's `node`), then drops to `node` for good.
+# Nothing needs root at run time. HOME is node's, so the login lands in the volume.
+USER node
 WORKDIR /data
 VOLUME ["/data", "/home/node/.claude"]
 EXPOSE 3000
