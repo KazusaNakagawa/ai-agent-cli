@@ -222,7 +222,7 @@ GitHub Actions starts all three workflows on every pull request to `dev` or `mai
 | Briefing archive (monthly zip → Google Drive via rclone) | [docs/guides/briefing-archive.md](docs/guides/briefing-archive.md) |
 | Testing & dependency management | [docs/guides/testing.md](docs/guides/testing.md) |
 | Quick start with npx (`npx brief-lens`, data home, releasing) | [docs/guides/npx-quickstart.md](docs/guides/npx-quickstart.md) |
-| Run in Docker (Linux; host Claude login, loopback-only Web UI, verification status) | [docs/guides/docker.md](docs/guides/docker.md) |
+| Run in Docker (Linux; its own Claude login, loopback-only Web UI, verification status) | [docs/guides/docker.md](docs/guides/docker.md) |
 | Web UI setup | [docs/guides/web-ui-setup.md](docs/guides/web-ui-setup.md) |
 | Usage monitoring (Monitor tab, Settings > Usage, cost estimates) | [docs/guides/usage-monitoring.md](docs/guides/usage-monitoring.md) |
 | Briefing evaluation pipeline | [docs/features/evaluation.md](docs/features/evaluation.md) |

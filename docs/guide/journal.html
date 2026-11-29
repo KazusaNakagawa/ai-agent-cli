@@ -65,6 +65,10 @@
   <li>入力欄の <span class="ui">+</span> で画像を添付でき、マイクで音声入力もできます（Chrome / Edge）。</li>
   <li>回答の生成中に別の画面へ移っても、処理は続き、終わった時点で保存されます。</li>
 </ul>
+<div class="callout">
+  <span class="callout__title">ブレインストーミングで使えるツールは限られています。</span>
+  使えるのは Web 検索だけで、コマンドの実行、claude.ai のコネクタ、スキルは使えません。Claude にファイルを保存させたい場合は、<a href="configuration.html"><code>journal_chat.trusted_write_dirs</code></a> にフォルダーを指定します。指定すると、そのフォルダーの中だけを読み書きできます。ファイル名だけでの保存は失敗するので、保存先はそのフォルダーの中になります。
+</div>
 
 <h2 id="trash">削除とゴミ箱</h2>
 <p>エントリの行にマウスを重ねると出るゴミ箱のアイコンで、エントリをゴミ箱へ移します。サイドバーの <span class="ui">Trash</span> を押すとゴミ箱の中身が表示され、各エントリの <span class="ui">Restore</span> で元に戻すか、<span class="ui">Delete</span> で完全に削除できます。完全に削除したエントリは戻せません。</p>

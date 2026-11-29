@@ -120,14 +120,15 @@ Put only the services you want the container to post to in it.
 
 ## Parity with a macOS install
 
-"Yes" means seen working on macOS with Rancher Desktop (2026-11-28).
+"Yes" means seen working on macOS with Rancher Desktop (2026-11-28 and 29).
 
 | Item | Expected in the container | Verified |
 |---|---|---|
 | Briefing run (incl. WebSearch) | works with the container's login | yes (with the earlier copied login) |
-| Q&A chat | works with the container's login | yes (with the earlier copied login) |
+| Q&A chat | works with the container's login | yes |
 | Chat attachments | stored under `/data/input` | yes (image) |
-| Journal | stored under `/data/output` | not yet |
+| Journal | stored under `/data/output`; brainstorm works with the container's login | yes |
+| Journal chat saving files (`trusted_write_dirs`) | directories under `/data` or `~/.claude` are ignored; any other directory is not on a volume | limitation: such files are lost when the container is recreated |
 | Monitor | shows **only the container's own** usage: it reads `~/.claude/projects/` of the container, not the host's | limitation |
 | Cross-date briefing search, Obsidian vault context | not available: they need Ollama, which is not in the image. A chat with "search past briefings" ticked fails with HTTP 503; briefing indexing and vault retrieval only log a warning and are skipped | limitation |
 | Credentials without a keyring | `.env` route above | not yet |
@@ -145,8 +146,8 @@ Checked on macOS (arm64) with Rancher Desktop, with a real Claude login:
 - The app runs as uid 1000 with no capabilities.
 - A login made inside the container with `claude auth login` answers calls, renews itself
   after a forced expiry, and leaves the host `claude` working (see below).
-- With the earlier copied login, a briefing run and a Q&A chat with an image attachment
-  succeeded.
+- Q&A and Journal chat, each with an image attachment, succeed with the container's own
+  login. A briefing run has only been checked with the earlier copied login.
 
 Checked earlier in a Linux sandbox with a Docker daemon (image built from this `Dockerfile` with
 three substitutions, listed below; run with the capability set `compose.yaml` had at the time):

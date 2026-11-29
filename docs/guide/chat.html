@@ -34,11 +34,15 @@
 
 <h2 id="ask">質問する</h2>
 <ol class="steps">
-  <li>右上の <span class="ui">Document</span> で、質問の対象にするブリーフィングを選びます。最初は最新のものが選ばれています。</li>
+  <li>質問の対象は<strong>今日の日付のブリーフィング</strong>です。今日の分がまだないとエラーになるので、先に実行します。右上の <span class="ui">Document</span> は、横に表示して読むブリーフィングを選ぶだけで、質問の対象は変わりません。</li>
   <li>下の入力欄（<span class="ui">Ask about today's briefing…</span>）に質問を書いて、送信ボタン（↑）を押します。入力欄の上に並ぶ候補を押すと、その質問をそのまま入力できます。</li>
   <li>回答が届き始めます。続けて質問すると、同じ会話の続きとして扱われます。</li>
 </ol>
 <p>回答を途中で止めたいときは <kbd>Esc</kbd> を押します。</p>
+<div class="callout">
+  <span class="callout__title">Web のチャットで Claude が使えるツールは、Web 検索だけです。</span>
+  コマンドの実行、ファイルの読み書き、claude.ai のコネクタ、Claude Code のスキルは使えません。手元の Claude Code の設定で許可していても変わりません。添付した画像は読めます。
+</div>
 
 <h3 id="composer">入力欄のボタン</h3>
 <div class="table-wrap"><table>
@@ -68,7 +72,7 @@
 <p>Notion への追記と同時に、ローカルの <code>briefing_YYYY-MM-DD.md</code> にも質問と回答が追記されます（<span class="ui">ローカル md にも追記済</span> と表示されます）。</p>
 <div class="callout">
   <span class="callout__title">Notion への追記は Claude Code のスキルで行います。</span>
-  追記は、Claude Code に入っている <code>/notion-import</code> スキルを呼び出して行います。スキルが入っていない環境では、ローカルの Markdown への追記だけが行われます。追記のときに Claude に許可するのは、ファイルの読み書きと Notion の検索・ページ作成・ページ更新だけです。
+  追記は、Claude Code に入っている <code>/notion-import</code> スキルを呼び出して行います。スキルが入っていない環境では、ローカルの Markdown への追記だけが行われます。組み込みのツールはファイルの読み書きとスキルに限り、Notion の検索・ページ作成・ページ更新を許可します。ただし、この追記だけは claude.ai のコネクタをすべて読み込み、手元の Claude Code の設定で許可しているコネクタの操作も使える状態です（<a href="https://github.com/KazusaNakagawa/ai-agent-cli/issues/641">#641</a> で対応予定）。
 </div>
 
 <h2 id="cli">ターミナルで質問する</h2>
