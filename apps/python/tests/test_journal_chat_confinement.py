@@ -128,4 +128,31 @@ async def test_journal_turn_runs_in_the_workdir_without_project_settings(
     cmd, kwargs = calls[0]
     assert Path(kwargs["cwd"]) == state_dir / "journal-chat"
     assert [cmd[i + 1] for i, a in enumerate(cmd) if a == "--add-dir"] == [str(notes)]
-    assert cmd[cmd.index("--setting-sources") + 1] == "user"
+    # #644: no settings at all, so no allow rule can widen the file tools.
+    assert cmd[cmd.index("--setting-sources") + 1] == ""
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ('{"model": "sonnet", "permissions": {"allow": ["Read"]}}', ["--model", "sonnet"]),
+        ('{"permissions": {}}', []),
+        ('{"model": ""}', []),
+        ('{"model": 3}', []),
+        ("[]", []),
+        ("not json", []),
+        (None, []),
+    ],
+)
+def test_only_the_model_is_carried_over_from_user_settings(tmp_path, monkeypatch, content, expected):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    if content is not None:
+        (tmp_path / "settings.json").write_text(content, encoding="utf-8")
+    assert chat._journal_settings_flags(["/notes"]) == ["--setting-sources", "", *expected]
+
+
+def test_without_trusted_dirs_user_settings_still_load(tmp_path, monkeypatch):
+    # Only web search is available then, so allow rules cannot widen anything.
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "settings.json").write_text('{"model": "sonnet"}', encoding="utf-8")
+    assert chat._journal_settings_flags([]) == ["--setting-sources", "user"]
