@@ -4,7 +4,7 @@ Stores credentials in the OS keychain via `python-keyring`. On read, falls back
 to the same-named environment variable when the keychain has no value or cannot
 be read. The fallback is logged per key (never the value), reported by
 ``credential_sources()``, and refused when ``STRICT_ENV`` is set.
-Writes always go to the keychain (.env is immutable).
+Writes go to the keychain. Only a machine without any keychain backend writes\nto the data home's .env instead (``src.env_store``).
 
 Names outside the allowed set (`ALLOWED_KEYS`) raise ``ValueError``. This guards
 both the ``/api/credentials`` input sanitization and against operational
@@ -117,6 +117,23 @@ def get_credential(name: str) -> str | None:
             name,
         )
     return value
+
+
+def storage_backend() -> Literal["keychain", "file"]:
+    """Where a saved value goes: "file" only when no keychain backend exists.
+
+    A locked keychain is still "keychain": writing a file beside it would be
+    overridden by the older keychain value. Strict mode never reads .env.
+    """
+    if strict_mode():
+        return "keychain"
+    try:
+        _backend.get_password(service_name(), ALLOWED_KEYS[0])
+    except keyring.errors.NoKeyringError:
+        return "file"
+    except keyring.errors.KeyringError:
+        pass
+    return "keychain"
 
 
 def set_credential(name: str, value: str) -> None:

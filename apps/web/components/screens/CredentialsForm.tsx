@@ -18,6 +18,7 @@ import {
   type CredentialSource,
   credentialError,
   fetchCredentialSources,
+  fetchCredentialStorage,
 } from "@/lib/credentials"
 
 type Props = { initial: Record<string, boolean> }
@@ -43,6 +44,14 @@ export function CredentialsForm({ initial }: Props) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sources, setSources] = useState<Record<string, CredentialSource>>({})
+  // The .env path when there is no OS keychain, otherwise null.
+  const [filePath, setFilePath] = useState<string | null>(null)
+  useEffect(() => {
+    // Advisory like the sources badge: on failure the keychain wording stays.
+    fetchCredentialStorage()
+      .then((s) => setFilePath(s.backend === "file" ? s.path : null))
+      .catch(() => setFilePath(null))
+  }, [])
 
   // Best effort: the source badge is advisory, so a failed fetch just hides it.
   const refreshSources = useCallback(() => {
@@ -130,7 +139,11 @@ export function CredentialsForm({ initial }: Props) {
                 {sources[f.name] === "env" && (
                   <Badge
                     variant="outline"
-                    title="Read from .env or the shell, not the OS keychain. Set it here, then remove it from .env."
+                    title={
+                      filePath
+                        ? `Stored as plain text in ${filePath}.`
+                        : "Read from .env or the shell, not the OS keychain. Set it here, then remove it from .env."
+                    }
                     data-testid={`source-env-${f.name}`}
                   >
                     From .env
@@ -155,8 +168,9 @@ export function CredentialsForm({ initial }: Props) {
                   variant="ghost"
                   size="sm"
                   onClick={() => void remove(f.name)}
-                  // An .env value has no keychain entry to delete.
-                  disabled={!set || sources[f.name] === "env" || busy === f.name}
+                  // An .env value has no keychain entry to delete; without a
+                  // keychain, the file itself is what gets edited.
+                  disabled={!set || (!filePath && sources[f.name] === "env") || busy === f.name}
                   data-testid={`delete-${f.name}`}
                 >
                   Delete
@@ -181,7 +195,9 @@ export function CredentialsForm({ initial }: Props) {
                   {status[editing.name] ? "Update" : "Set"} {editing.label}
                 </DialogTitle>
                 <DialogDescription>
-                  Stored in the OS keychain under
+                  {filePath
+                    ? `Stored as plain text in ${filePath} (this machine has no OS keychain) as`
+                    : "Stored in the OS keychain under"}
                   <code className="ml-1 font-mono">{editing.name}</code>.
                 </DialogDescription>
               </DialogHeader>
