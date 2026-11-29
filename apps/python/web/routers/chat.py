@@ -258,7 +258,7 @@ def _safe_trusted_dirs(dirs: list[str]) -> list[str]:
         )
     ]
     safe = []
-    for raw in dirs:
+    for index, raw in enumerate(dirs):
         path = Path(raw)
         target = path.resolve()
         if path.is_absolute() and not any(
@@ -266,7 +266,8 @@ def _safe_trusted_dirs(dirs: list[str]) -> list[str]:
         ):
             safe.append(raw)
         else:
-            logger.warning("journal chat: ignoring unsafe trusted_write_dirs entry %s", raw)
+            # The position, not the value: config contents are kept out of logs.
+            logger.warning("journal chat: ignoring unsafe trusted_write_dirs entry #%d", index + 1)
     return safe
 
 
