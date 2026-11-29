@@ -136,6 +136,27 @@ def _validate_image_path(image_path: str | None) -> Path | None:
 # stream-json output already in CHAT_STREAM_FLAGS.
 IMAGE_INPUT_FLAGS = ["--input-format", "stream-json"]
 
+
+def chat_tool_flags(trusted_write_dirs: list[str] | None = None) -> list[str]:
+    """Limit what a headless chat turn can do (#639).
+
+    A chat reads briefings and web results, so it must not inherit whatever the
+    operator's Claude settings pre-approve: `--tools` removes every other
+    built-in tool (the shell included), `--strict-mcp-config` loads no MCP server
+    or account connector, and skills are off. Journal chat with trusted write
+    directories (#414) also gets the file tools; its own flags set the mode.
+    """
+    tools = "WebSearch,Read,Write,Edit" if trusted_write_dirs else "WebSearch"
+    flags = [
+        "--tools", tools,
+        "--allowedTools", "WebSearch",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+    ]
+    if not trusted_write_dirs:
+        flags += ["--permission-mode", "default"]
+    return flags
+
 # Images one message may carry. Each upload is capped at 5 MB, so this also
 # bounds the base64 payload piped into the CLI.
 MAX_IMAGES_PER_MESSAGE = 5
@@ -201,6 +222,52 @@ class ChatPostResponse(BaseModel):
     status: str
 
 
+def _journal_workdir() -> Path:
+    """Read-only working directory for Journal chat turns (#639).
+
+    ``acceptEdits`` auto-approves writes in the working directory, which would
+    otherwise be the app source the server runs. This one is outside the app and
+    not writable, so a turn can neither plant settings in it nor "save" a file
+    there that nobody would find. It is reused, never recreated: running turns
+    keep their cwd, and the CLI keys saved sessions on the path.
+    """
+    workdir = paths.STATE_DIR / "journal-chat"
+    workdir.mkdir(parents=True, exist_ok=True)
+    workdir.chmod(0o500)
+    return workdir
+
+
+def _safe_trusted_dirs(dirs: list[str]) -> list[str]:
+    """Drop trusted write directories that overlap the app or its secrets (#639).
+
+    Overlap counts both ways: inside a protected directory, or containing one.
+    """
+    home = Path.home()
+    protected = [
+        p.resolve()
+        for p in (
+            paths.APP_ROOT,
+            paths.APP_ROOT.parents[1],  # the checkout, or the installed package
+            paths.DATA_HOME,
+            paths.STATE_DIR,
+            home / ".ai-agent",
+            home / ".claude",
+        )
+    ]
+    safe = []
+    for index, raw in enumerate(dirs):
+        path = Path(raw)
+        target = path.resolve()
+        if path.is_absolute() and not any(
+            target.is_relative_to(p) or p.is_relative_to(target) for p in protected
+        ):
+            safe.append(raw)
+        else:
+            # The position, not the value: config contents are kept out of logs.
+            logger.warning("journal chat: ignoring unsafe trusted_write_dirs entry #%d", index + 1)
+    return safe
+
+
 def _sse_event(content: str, event: str | None = None) -> bytes:
     """Build a well-formed SSE event from possibly multi-line content.
 
@@ -222,6 +289,7 @@ def _run_chat_job(
     env: dict[str, str],
     label: str,
     image_message: str | None = None,
+    cwd: Path | None = None,
 ) -> None:
     """Background task: drive the claude subprocess to completion and
     append each stdout line into the job's replay buffer.
@@ -239,6 +307,7 @@ def _run_chat_job(
             stderr=subprocess.PIPE,
             stdin=stdin_mode,
             env=env,
+            cwd=cwd,
         )
         if image_message:
             if proc.stdin is not None:
@@ -406,9 +475,9 @@ def post_chat(body: ChatBody, background_tasks: BackgroundTasks) -> ChatPostResp
     image_message: str | None = None
     if img_paths:
         image_message = _build_image_message(img_paths, body.question)
-        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS]
+        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags()]
     else:
-        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", body.question, *CHAT_STREAM_FLAGS]
+        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags()]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()
@@ -484,18 +553,22 @@ def post_journal_chat(
     sessions_dir.mkdir(parents=True, exist_ok=True)
     session_file = sessions_dir / today
 
-    trusted_write_dirs = config.get_journal_chat_trusted_write_dirs()
+    trusted_write_dirs = _safe_trusted_dirs(config.get_journal_chat_trusted_write_dirs())
     img_paths = _resolve_image_paths(body.image_paths, body.image_path)
     image_message: str | None = None
     if img_paths:
         image_message = _build_image_message(img_paths, body.question)
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     else:
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", body.question, *CHAT_STREAM_FLAGS]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()
-    background_tasks.add_task(_run_chat_job, job.job_id, cmd, session_file, env, "journal", image_message)
+    # Only user settings: the working directory is writable by the turn itself.
+    cmd += ["--setting-sources", "user"]
+    background_tasks.add_task(
+        _run_chat_job, job.job_id, cmd, session_file, env, "journal", image_message, _journal_workdir()
+    )
     return ChatPostResponse(job_id=job.job_id, status=job.status)
 
 

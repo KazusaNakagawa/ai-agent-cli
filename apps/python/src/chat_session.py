@@ -76,6 +76,13 @@ def build_journal_cmd(
         f"{wrap_untrusted(journal_context, label='journal_entries')}\n"
         "=== END ==="
     )
+    if trusted_write_dirs:
+        # The working directory is read-only (#639): a bare file name would fail.
+        context += (
+            "\n\nファイルを保存できる場所は次のディレクトリの中だけです。"
+            "保存するときは、この中の絶対パスを指定してください:\n"
+            + "\n".join(f"- {d}" for d in trusted_write_dirs)
+        )
     return [
         "claude",
         "--session-id", session_id,
