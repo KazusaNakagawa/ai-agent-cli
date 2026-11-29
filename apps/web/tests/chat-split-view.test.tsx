@@ -10,8 +10,14 @@ import { ChatSplitView } from "@/components/screens/ChatSplitView"
 // The stub exposes buttons that fire `onLocalSave` so the document-refresh
 // wiring can be driven without a real save round trip.
 vi.mock("@/components/screens/ChatForm", () => ({
-  ChatForm: ({ onLocalSave }: { onLocalSave?: (path: string) => void }) => (
-    <div data-testid="chat-form-stub">
+  ChatForm: ({
+    onLocalSave,
+    briefingDate,
+  }: {
+    onLocalSave?: (path: string) => void
+    briefingDate?: string
+  }) => (
+    <div data-testid="chat-form-stub" data-briefing-date={briefingDate ?? ""}>
       <button
         data-testid="stub-save-open-doc"
         onClick={() => onLocalSave?.("/repo/output/briefing/briefing_2026-08-01.md")}
@@ -70,6 +76,23 @@ describe("ChatSplitView", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
+  })
+
+  it("asks about the briefing picked in the document pane (#635)", async () => {
+    routeFetch({
+      "briefing_2026-08-01.md": "# Aug 1",
+      "briefing_2026-07-31.md": "# Jul 31",
+      "local_2026-07-30.md": "# note",
+    })
+    const user = userEvent.setup()
+    render(<ChatSplitView />)
+    const target = () => screen.getByTestId("chat-form-stub").getAttribute("data-briefing-date")
+
+    await waitFor(() => expect(target()).toBe("2026-08-01"))
+    await user.selectOptions(screen.getByTestId("chat-doc-picker"), "briefing_2026-07-31.md")
+    expect(target()).toBe("2026-07-31")
+    await user.selectOptions(screen.getByTestId("chat-doc-picker"), "local_2026-07-30.md")
+    expect(target()).toBe("2026-08-01")
   })
 
   it("renders the Q&A pane on the left and the document pane on the right", async () => {

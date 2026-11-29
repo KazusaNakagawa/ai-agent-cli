@@ -6,6 +6,7 @@ import { ChatForm } from "@/components/screens/ChatForm"
 import { ResizeHandle } from "@/components/ResizeHandle"
 import { Button } from "@/components/ui/button"
 import { BriefingFile } from "@/lib/briefing-types"
+import { chatTargetDate } from "@/lib/chatDate"
 import { useBriefingData } from "@/lib/hooks/useBriefingData"
 import { useResizable } from "@/lib/hooks/useResizable"
 import { basename, cn } from "@/lib/utils"
@@ -81,7 +82,11 @@ export function ChatSplitView() {
         >
           {/* An answer appended to the open document refreshes it in place;
               refreshContent ignores any other file. */}
-          <ChatForm fill onLocalSave={(path) => refreshContent(basename(path))} />
+          <ChatForm
+            fill
+            briefingDate={chatTargetDate(selected, files)}
+            onLocalSave={(path) => refreshContent(basename(path))}
+          />
         </div>
 
         {/* Document pane — fixed (resizable) width from `lg` up, full width below */}
