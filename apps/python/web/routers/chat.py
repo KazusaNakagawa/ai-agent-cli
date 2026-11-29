@@ -136,6 +136,27 @@ def _validate_image_path(image_path: str | None) -> Path | None:
 # stream-json output already in CHAT_STREAM_FLAGS.
 IMAGE_INPUT_FLAGS = ["--input-format", "stream-json"]
 
+
+def chat_tool_flags(trusted_write_dirs: list[str] | None = None) -> list[str]:
+    """Limit what a headless chat turn can do (#639).
+
+    A chat reads briefings and web results, so it must not inherit whatever the
+    operator's Claude settings pre-approve: `--tools` removes every other
+    built-in tool (the shell included), `--strict-mcp-config` loads no MCP server
+    or account connector, and skills are off. Journal chat with trusted write
+    directories (#414) also gets the file tools; its own flags set the mode.
+    """
+    tools = "WebSearch,Read,Write,Edit" if trusted_write_dirs else "WebSearch"
+    flags = [
+        "--tools", tools,
+        "--allowedTools", "WebSearch",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+    ]
+    if not trusted_write_dirs:
+        flags += ["--permission-mode", "default"]
+    return flags
+
 # Images one message may carry. Each upload is capped at 5 MB, so this also
 # bounds the base64 payload piped into the CLI.
 MAX_IMAGES_PER_MESSAGE = 5
@@ -406,9 +427,9 @@ def post_chat(body: ChatBody, background_tasks: BackgroundTasks) -> ChatPostResp
     image_message: str | None = None
     if img_paths:
         image_message = _build_image_message(img_paths, body.question)
-        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS]
+        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags()]
     else:
-        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", body.question, *CHAT_STREAM_FLAGS]
+        cmd = [*build_cmd(body.date, briefing_file, session_file, history_context, vault_context), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags()]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()
@@ -489,9 +510,9 @@ def post_journal_chat(
     image_message: str | None = None
     if img_paths:
         image_message = _build_image_message(img_paths, body.question)
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     else:
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", body.question, *CHAT_STREAM_FLAGS]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()

@@ -273,7 +273,7 @@ class TestJournalChatTrustedWriteDirs:
 
         cmd = factory.calls[0][0]
         assert "--add-dir" not in cmd
-        assert "--permission-mode" not in cmd
+        assert cmd[cmd.index("--permission-mode") + 1] == "default"
 
 
 class TestJournalChatVision:
