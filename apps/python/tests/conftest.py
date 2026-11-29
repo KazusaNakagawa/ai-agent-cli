@@ -1,4 +1,7 @@
+import atexit
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
 # Tests load tests/config/briefing.json, never the real config. The env var must
@@ -14,6 +17,14 @@ os.environ.setdefault("BRIEFING_CONFIG_PATH", str(Path(__file__).parent / "confi
 # keyring was already initialized before conftest ran. Forced rather than
 # setdefault so a developer's own PYTHON_KEYRING_BACKEND cannot override it.
 os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.fail.Keyring"
+
+# Never reach the developer's Ollama or the real chroma index: the briefing
+# pipeline's indexing step would embed every real briefing into
+# apps/python/.chroma_db. Port 9 refuses at once and the step logs and goes on.
+# Forced, not setdefault, so a developer's own settings cannot override it.
+os.environ["OLLAMA_HOST"] = "http://127.0.0.1:9"
+os.environ["LOCAL_LLM_CHROMA_PATH"] = tempfile.mkdtemp(prefix="pytest-chroma-")
+atexit.register(shutil.rmtree, os.environ["LOCAL_LLM_CHROMA_PATH"], ignore_errors=True)
 
 import keyring
 from keyring.backends import fail as _fail_keyring
