@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from src import chat_job_store, journal_store
+from src import chat_job_store, journal_store, paths
 
 pytestmark = pytest.mark.usefixtures("isolated_state")
 
@@ -57,6 +57,8 @@ def journal_dir(tmp_path, monkeypatch):
     (d / "2026-06-23.md").write_text("# Journal 2026-06-23\n\nDay one note.", encoding="utf-8")
     (d / "2026-06-24.md").write_text("# Journal 2026-06-24\n\nDay two note.", encoding="utf-8")
     monkeypatch.setattr(journal_store, "JOURNAL_DIR", d)
+    # A journal chat turn creates its working directory under the state dir.
+    monkeypatch.setattr(paths, "STATE_DIR", tmp_path / "state")
     return d
 
 

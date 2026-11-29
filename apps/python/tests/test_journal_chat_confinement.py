@@ -4,12 +4,14 @@
 in an empty directory of its own, and a trusted directory overlapping the app
 tree or the state directory is ignored.
 """
+import os
 import stat
 from pathlib import Path
 
 import pytest
 
 from src import chat_job_store, journal_store, paths
+from src.chat_session import build_journal_cmd
 from web.routers import chat
 
 pytestmark = pytest.mark.usefixtures("isolated_state")
@@ -23,20 +25,43 @@ def state_dir(tmp_path, monkeypatch):
     return d
 
 
-def test_workdir_is_private_empty_and_outside_the_app(state_dir):
+def test_workdir_is_read_only_and_outside_the_app(state_dir):
     workdir = chat._journal_workdir()
     assert workdir.parent == state_dir
-    assert stat.S_IMODE(workdir.stat().st_mode) == 0o700
+    assert stat.S_IMODE(workdir.stat().st_mode) == 0o500
     assert not workdir.is_relative_to(paths.APP_ROOT)
 
 
-def test_workdir_is_emptied_so_a_turn_cannot_plant_settings(state_dir):
-    workdir = chat._journal_workdir()
-    (workdir / ".claude").mkdir()
-    (workdir / ".claude" / "settings.json").write_text("{}")
-    (workdir / "CLAUDE.md").write_text("planted")
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+def test_a_save_by_bare_name_fails_instead_of_being_lost_later(state_dir):
+    with pytest.raises(PermissionError):
+        (chat._journal_workdir() / "idea.md").write_text("x")
 
-    assert list(chat._journal_workdir().iterdir()) == []
+
+def test_workdir_is_reused_and_nothing_in_it_is_deleted(state_dir):
+    workdir = chat._journal_workdir()
+    inode = workdir.stat().st_ino
+    workdir.chmod(0o700)
+    (workdir / "kept.md").write_text("x")
+
+    again = chat._journal_workdir()
+
+    # Same directory (a running turn keeps its cwd), read-only again.
+    assert again.stat().st_ino == inode
+    assert stat.S_IMODE(again.stat().st_mode) == 0o500
+    assert (again / "kept.md").read_text() == "x"
+
+
+def test_a_new_journal_session_is_told_where_it_can_save(tmp_path):
+    cmd = build_journal_cmd("2026-06-24", "note", tmp_path / "session", ["/notes/dir"])
+    context = cmd[cmd.index("--append-system-prompt") + 1]
+    assert "/notes/dir" in context
+
+
+def test_without_trusted_dirs_the_prompt_names_no_save_location(tmp_path):
+    cmd = build_journal_cmd("2026-06-24", "note", tmp_path / "session", [])
+    context = cmd[cmd.index("--append-system-prompt") + 1]
+    assert "保存できる場所" not in context
 
 
 @pytest.mark.parametrize(

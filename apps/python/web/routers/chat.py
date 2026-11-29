@@ -68,7 +68,6 @@ from src import credentials as cred_mod
 from src import journal_store
 from src import state as state_mod
 from src.chat_session import build_cmd, build_journal_cmd
-from src.private_files import ensure_private_dir
 from src.claude_runner import build_env
 from src.claude_stream import StreamState, consume_stream_line
 from src.local_llm.briefing_index import retrieve_briefing_context
@@ -224,19 +223,17 @@ class ChatPostResponse(BaseModel):
 
 
 def _journal_workdir() -> Path:
-    """Fresh, empty, owner-only working directory for a Journal chat turn (#639).
+    """Read-only working directory for Journal chat turns (#639).
 
     ``acceptEdits`` auto-approves writes in the working directory, which would
-    otherwise be the app source the server runs. Emptied on every turn so nothing
-    a previous turn wrote (settings, CLAUDE.md) is picked up; the CLI keys saved
-    sessions on the path, which stays the same.
+    otherwise be the app source the server runs. This one is outside the app and
+    not writable, so a turn can neither plant settings in it nor "save" a file
+    there that nobody would find. It is reused, never recreated: running turns
+    keep their cwd, and the CLI keys saved sessions on the path.
     """
     workdir = paths.STATE_DIR / "journal-chat"
-    if workdir.is_symlink() or workdir.is_file():
-        workdir.unlink()
-    elif workdir.exists():
-        shutil.rmtree(workdir)
-    ensure_private_dir(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    workdir.chmod(0o500)
     return workdir
 
 
