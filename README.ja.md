@@ -222,7 +222,7 @@ GitHub Actions は `dev` と `main` 向けのすべての Pull Request で 3 つ
 | ブリーフィングのアーカイブ（月次 zip → rclone で Google Drive） | [docs/guides/briefing-archive.md](docs/guides/briefing-archive.md) |
 | テストと依存関係の管理 | [docs/guides/testing.md](docs/guides/testing.md) |
 | npx でクイックスタート（`npx brief-lens`、データホーム、リリース手順） | [docs/guides/npx-quickstart.md](docs/guides/npx-quickstart.md) |
-| Docker で動かす（Linux 向け。ホストの Claude ログイン、ループバック限定の Web UI、検証状況） | [docs/guides/docker.md](docs/guides/docker.md) |
+| Docker で動かす（Linux 向け。コンテナ独自の Claude ログイン、ループバック限定の Web UI、検証状況） | [docs/guides/docker.md](docs/guides/docker.md) |
 | Web UI のセットアップ | [docs/guides/web-ui-setup.md](docs/guides/web-ui-setup.md) |
 | 使用量モニタリング（Monitor タブ、Settings > Usage、コスト試算） | [docs/guides/usage-monitoring.md](docs/guides/usage-monitoring.md) |
 | ブリーフィング評価パイプライン | [docs/features/evaluation.md](docs/features/evaluation.md) |
