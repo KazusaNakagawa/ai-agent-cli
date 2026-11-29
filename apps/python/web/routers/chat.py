@@ -268,6 +268,28 @@ def _safe_trusted_dirs(dirs: list[str]) -> list[str]:
     return safe
 
 
+def _journal_settings_flags(trusted_write_dirs: list[str]) -> list[str]:
+    """Which Claude settings a Journal chat turn loads (#639, #644).
+
+    Without trusted directories only web search exists, so the user settings are
+    safe to load. With the file tools, an `allow` rule there (such as `Read`)
+    would reach outside those directories, so no settings are loaded at all and
+    only the chosen model is carried over.
+    """
+    if not trusted_write_dirs:
+        return ["--setting-sources", "user"]
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
+    try:
+        settings = json.loads((Path(config_dir) / "settings.json").read_text(encoding="utf-8"))
+        model = settings.get("model")
+    except (OSError, ValueError, AttributeError):
+        model = None
+    flags = ["--setting-sources", ""]
+    if isinstance(model, str) and model:
+        flags += ["--model", model]
+    return flags
+
+
 def _sse_event(content: str, event: str | None = None) -> bytes:
     """Build a well-formed SSE event from possibly multi-line content.
 
@@ -564,9 +586,7 @@ def post_journal_chat(
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()
-    # Only user settings: project and local settings in or above the working
-    # directory must not widen what the turn may do.
-    cmd += ["--setting-sources", "user"]
+    cmd += _journal_settings_flags(trusted_write_dirs)
     background_tasks.add_task(
         _run_chat_job, job.job_id, cmd, session_file, env, "journal", image_message, _journal_workdir()
     )
