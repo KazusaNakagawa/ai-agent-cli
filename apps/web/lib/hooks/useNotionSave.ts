@@ -84,7 +84,7 @@ export function useNotionSave({
           cache: "no-store",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            date: formatLocalDate(),
+            date: assistant.date ?? formatLocalDate(),
             question,
             answer: assistant.content,
           }),

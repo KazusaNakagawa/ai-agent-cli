@@ -14,6 +14,8 @@ export type ChatMessage = {
   content: string
   error?: string | null
   cancelled?: boolean
+  // Briefing date an answer was about (assistant turns).
+  date?: string
 }
 
 export type ChatStateContextValue = {
@@ -46,7 +48,8 @@ function isChatMessage(value: unknown): value is ChatMessage {
     (m.role === "user" || m.role === "assistant") &&
     typeof m.content === "string" &&
     (m.error === undefined || m.error === null || typeof m.error === "string") &&
-    (m.cancelled === undefined || typeof m.cancelled === "boolean")
+    (m.cancelled === undefined || typeof m.cancelled === "boolean") &&
+    (m.date === undefined || typeof m.date === "string")
   )
 }
 

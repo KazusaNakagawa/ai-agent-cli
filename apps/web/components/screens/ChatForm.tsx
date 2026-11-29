@@ -29,9 +29,11 @@ interface ChatFormProps {
    * local briefing mirror, so a host rendering that file can refresh it.
    */
   onLocalSave?: (path: string) => void
+  /** Date of the briefing questions are about; today when not given. */
+  briefingDate?: string
 }
 
-export function ChatForm({ fill = false, onLocalSave }: ChatFormProps = {}) {
+export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormProps = {}) {
   const { messages: committedMessages, setMessages, hydrated } = useChatState()
   const chatJob = useChatJobState()
   const { draft: input, setDraft: setInput } = useDraftPersistence({
@@ -109,11 +111,11 @@ export function ChatForm({ fill = false, onLocalSave }: ChatFormProps = {}) {
     retriedRef.current = false
     void chatJob.startJob({
       question,
-      date: today(),
+      date: briefingDate ?? today(),
       ...(imagePaths.length > 0 ? { image_paths: imagePaths } : {}),
       ...(searchHistory ? { search_history: true } : {}),
     })
-  }, [busy, chatJob, input, searchHistory, setInput, stopMic])
+  }, [briefingDate, busy, chatJob, input, searchHistory, setInput, stopMic])
 
   // Cancel: terminate the backend job, commit the partial answer as a
   // cancelled turn to chat history, restore the question into the textarea
@@ -175,6 +177,8 @@ export function ChatForm({ fill = false, onLocalSave }: ChatFormProps = {}) {
       role: "assistant",
       content: chatJob.assistantContent,
       error: chatJob.error,
+      // The Notion save goes to the briefing that was asked about.
+      date: chatJob.date || undefined,
     }
     setMessages((prev) => [...prev, userMsg, assistantMsg])
     chatJob.reset()
@@ -224,6 +228,11 @@ export function ChatForm({ fill = false, onLocalSave }: ChatFormProps = {}) {
         onSend={send}
         onCancel={cancel}
         onHistoryKeyDown={onHistoryKeyDown}
+        placeholder={
+          briefingDate && briefingDate !== today()
+            ? `Ask about the ${briefingDate} briefing…`
+            : undefined
+        }
         searchHistory={searchHistory}
         onToggleSearchHistory={setSearchHistory}
       />
