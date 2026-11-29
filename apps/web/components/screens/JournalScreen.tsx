@@ -8,18 +8,13 @@ import { MarkdownView } from "@/components/ui/MarkdownView"
 import { useJournalChatJobState } from "@/lib/journalChatJobStore"
 import { useJournalChatState } from "@/lib/journalChatStore"
 import { useJournalNav } from "@/lib/journalNavStore"
+import { entryHeading } from "@/lib/journalTime"
 import { parseQaTranscript } from "@/lib/journalQa"
 import { useFollowTail } from "@/lib/hooks/useFollowTail"
 import { useSpeechRecognition } from "@/lib/hooks/useSpeechRecognition"
 
 const HEADER_BTN =
   "rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-
-/** Extract HH:MM:SS from an entry id (YYYY-MM-DD_HHMMSS), or null for legacy day ids. */
-function entryTime(id: string): string | null {
-  const m = id.match(/^\d{4}-\d{2}-\d{2}_(\d{2})(\d{2})(\d{2})/)
-  return m ? `${m[1]}:${m[2]}:${m[3]}` : null
-}
 
 /** Drop the leading `# Journal YYYY-MM-DD` heading — the panel header already shows the date. */
 function stripTitleHeading(md: string): string {
@@ -222,8 +217,7 @@ export function JournalScreen() {
             <>
               <span className="font-medium text-destructive">Trash</span>
               <span>
-                {trashMeta?.date ?? trashPreview}
-                {entryTime(trashPreview) && ` ${entryTime(trashPreview)}`}
+                {entryHeading(trashPreview, trashMeta)}
               </span>
               {trashMeta && (
                 <span>{(trashMeta.size / 1024).toFixed(1)} KB</span>
@@ -234,8 +228,7 @@ export function JournalScreen() {
           ) : (
             <>
               <span>
-                {selectedMeta?.date ?? selected}
-                {selected && entryTime(selected) && ` ${entryTime(selected)}`}
+                {selected && entryHeading(selected, selectedMeta)}
               </span>
               {selectedMeta && (
                 <span>{(selectedMeta.size / 1024).toFixed(1)} KB</span>
