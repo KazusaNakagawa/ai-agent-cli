@@ -1,6 +1,6 @@
 {
   "name": "brief-lens",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Personal market-intelligence briefing agent — local Web UI driven by the Claude Code CLI",
   "license": "MIT",
   "type": "module",
@@ -8,7 +8,7 @@
     "brief-lens": "bin/brief-lens.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": "^18.18.0 || ^19.8.0 || >=20.0.0"
   },
   "os": [
     "darwin",

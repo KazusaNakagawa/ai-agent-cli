@@ -1,0 +1,32 @@
+# brief-lens in Docker.  Usage (see docs/guides/docker.md):
+#
+#   docker compose up --build
+#   docker compose exec brief-lens claude auth login   # once, in another terminal
+#
+# The Web UI is published to the host's loopback only, so it is not reachable
+# from the LAN. The API is not published at all.
+name: brief-lens
+
+services:
+  brief-lens:
+    build: .
+    image: brief-lens:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${BRIEF_LENS_PORT:-3000}:3000"
+    volumes:
+      # Briefings, journal, config, venv, session token.
+      - brief-lens-data:/data
+      # The container's own Claude login and transcripts (read by the Monitor screen).
+      - claude-state:/home/node/.claude
+    # No ANTHROPIC_API_KEY is passed on purpose: in `cli` auth mode the claude
+    # CLI must use the OAuth login made inside the container.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  brief-lens-data:
+  claude-state:

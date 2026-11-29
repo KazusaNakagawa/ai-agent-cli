@@ -1571,3 +1571,15 @@ def test_skill_workdir_follows_data_home(monkeypatch, tmp_path):
 
     monkeypatch.setattr(paths, "DATA_HOME", tmp_path)
     assert _skill_workdir() == tmp_path
+
+
+async def test_chat_command_carries_the_tool_limits(authed_client, briefing_setup, monkeypatch):
+    """#639: the Q&A command restricts tools and loads no MCP server."""
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    await _post_and_drain_stream(authed_client, {"date": "2026-05-30", "question": "q"})
+
+    cmd = factory.calls[0][0]
+    assert cmd[cmd.index("--tools") + 1] == "WebSearch"
+    assert "--strict-mcp-config" in cmd
