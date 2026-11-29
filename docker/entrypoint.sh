@@ -14,6 +14,17 @@ if [ ! -e "$HOME/.claude.json" ]; then
   printf '{"hasCompletedOnboarding":true}\n' > "$HOME/.claude.json"
 fi
 
+# An earlier version copied the host's login into this volume; refreshing that copy
+# logs the host out (#636). Without the marker, whatever login is here is such a
+# copy: remove it once. Logins made after this start are left alone.
+if [ ! -e "$CLAUDE_HOME/.own-login" ]; then
+  if [ -e "$CLAUDE_HOME/.credentials.json" ]; then
+    rm -f "$CLAUDE_HOME/.credentials.json"
+    echo "brief-lens: removed a copied host login left by an earlier version (#636)." >&2
+  fi
+  : > "$CLAUDE_HOME/.own-login"
+fi
+
 if [ ! -s "$CLAUDE_HOME/.credentials.json" ]; then
   echo "brief-lens: not logged in to Claude yet. In another terminal, run:" >&2
   echo "  docker compose exec brief-lens claude auth login" >&2

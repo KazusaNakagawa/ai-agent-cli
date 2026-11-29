@@ -27,9 +27,9 @@ minutes; later starts are quick.
 Use another host port with `BRIEF_LENS_PORT=3100 docker compose up`.
 
 **Upgrading from the version that copied the host login** (`docker/sync-claude-auth.sh`):
-remove the copy before using the new one, or it will still log your host out.
-`docker compose down`, `docker volume rm brief-lens_claude-state`,
-`rm -r ~/.brief-lens-docker/claude-auth`, then start and log in as above.
+rebuild with `docker compose up --build -d`. On its first start the new container removes
+the copied login from the volume (transcripts are kept), then log in as above. Delete the
+exported file on the host yourself: `rm -r ~/.brief-lens-docker/claude-auth`.
 
 ## How Claude is reached
 
@@ -108,12 +108,14 @@ There is no keyring in the container, so saving them from the Web UI is explaine
 unavailable (#616). Use the `.env` route instead:
 
 ```bash
-docker compose exec -T -u node brief-lens sh -c 'umask 077; cat > /data/.env' < my.env
+docker compose exec -T brief-lens sh -c 'umask 077; cat > /data/.env' < my.env
 docker compose restart
 ```
 
-`-u node` matters: without it the file belongs to root with mode 0600 and the app
-cannot read it. `my.env` uses the variable names of [`.env.example`](../../.env.example).
+A `/data/.env` that an earlier version of this guide left owned by root cannot be read by
+the app; give it back with
+`docker run --rm -v brief-lens_brief-lens-data:/data alpine chown 1000:1000 /data/.env`.
+`my.env` uses the variable names of [`.env.example`](../../.env.example).
 Put only the services you want the container to post to in it.
 
 ## Parity with a macOS install
@@ -135,7 +137,7 @@ Put only the services you want the container to post to in it.
 
 ## Verification status
 
-Checked on macOS (arm64) with Rancher Desktop, using the real Keychain login:
+Checked on macOS (arm64) with Rancher Desktop, with a real Claude login:
 
 - `docker compose up --build` works as written and the Web UI opens from the host browser.
 - The port is published on `127.0.0.1` only; the Mac's own LAN address is refused, and an
@@ -147,7 +149,7 @@ Checked on macOS (arm64) with Rancher Desktop, using the real Keychain login:
   succeeded.
 
 Checked earlier in a Linux sandbox with a Docker daemon (image built from this `Dockerfile` with
-three substitutions, listed below; run with the capability set from `compose.yaml`):
+three substitutions, listed below; run with the capability set `compose.yaml` had at the time):
 
 - The build stage (`npm ci` + `scripts/build.mjs`), the pinned `claude` CLI install, and the
   first-run Python environment (`uv` with `UV_PYTHON_PREFERENCE=only-system`) all work.
@@ -200,7 +202,7 @@ To repeat it, with the container running and logged in:
 | Symptom | Cause / fix |
 |---|---|
 | `Not logged in` | Run `docker compose exec brief-lens claude auth login`. |
-| The host `claude` asks for `/login` after using the container | A login copied by an earlier version is still in the volume. See "Upgrading" in [Quick start](#quick-start). |
+| The host `claude` asks for `/login` after using the container | The container still runs an earlier version that copies the host login. See "Upgrading" in [Quick start](#quick-start). |
 | `port is already allocated` | Another process uses 3000: `BRIEF_LENS_PORT=3100 docker compose up`. |
 | The log says `localhost:3000` although you set `BRIEF_LENS_PORT` | The log shows the port inside the container. Open the host port you set. |
 | Container stays "starting" for minutes on first run | The Python environment is being installed into `/data`; follow `docker compose logs -f`. |
