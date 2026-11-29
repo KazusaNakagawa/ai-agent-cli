@@ -33,48 +33,24 @@ test("compose and Dockerfile do not carry an API key or a credentials file", { s
   }
 })
 
-test("the credentials mount is read-only and never created by Docker", { skip }, () => {
-  // Read the bind entry line by line: its keys are the lines indented deeper than
-  // the `- type: bind` line, up to the next entry or key.
-  const lines = readFileSync(composePath, "utf8").split("\n")
-  const start = lines.findIndex((l) => l.trim() === "- type: bind")
-  assert.notEqual(start, -1, "compose.yaml must declare the credentials bind mount")
-  const indent = lines[start].search(/\S/)
-  const entry = []
-  for (const line of lines.slice(start + 1)) {
-    if (line.trim() !== "" && line.search(/\S/) <= indent) break
-    entry.push(line)
-  }
-  const block = entry.join("\n")
-  assert.match(block, /target: \/run\/claude-auth\b/)
-  assert.match(block, /read_only: true/)
-  // A missing source must fail loudly, not become a root-owned directory.
-  assert.match(block, /create_host_path: false/)
+test("the host login is never handed to the container", { skip }, () => {
+  // A copied login logs the host out as soon as the container refreshes it (#636).
+  const compose = readFileSync(composePath, "utf8")
+  assert.doesNotMatch(compose, /claude-auth|type: bind/)
+  assert.equal(existsSync(new URL("docker/sync-claude-auth.sh", root)), false)
 })
 
-test("the app runs as a non-root user without capabilities", { skip }, () => {
+test("the container runs as node with no capabilities at all", { skip }, () => {
+  assert.match(readFileSync(dockerfilePath, "utf8"), /^USER node$/m)
+  const compose = readFileSync(composePath, "utf8")
+  assert.match(compose, /cap_drop:\s*\n\s+- ALL/)
+  assert.doesNotMatch(compose, /cap_add/)
+  assert.match(compose, /no-new-privileges:true/)
+})
+
+test("the entrypoint says how to log in when there is no login", { skip }, () => {
   const entrypoint = readFileSync(new URL("docker/entrypoint.sh", root), "utf8")
-  assert.match(entrypoint, /setpriv\s[^\n]*--reuid="\$APP_USER"/)
-  assert.match(entrypoint, /--bounding-set=-all/)
-  assert.match(entrypoint, /--no-new-privs/)
-  assert.match(entrypoint, /^APP_USER=node$/m)
-  // Root's HOME is /root, but the login must land in the app user's home.
-  assert.match(entrypoint, /HOME="\$\(getent passwd "\$APP_USER"/)
-})
-
-test("compose adds back only the capabilities the entrypoint needs", { skip }, () => {
-  const text = readFileSync(composePath, "utf8")
-  assert.match(text, /cap_drop:\s*\n\s+- ALL/)
-  const lines = text.split("\n")
-  const start = lines.findIndex((l) => l.trim() === "cap_add:")
-  assert.notEqual(start, -1, "compose.yaml must add back the capabilities the entrypoint needs")
-  const added = []
-  for (const line of lines.slice(start + 1)) {
-    const item = line.match(/^ *- (\w+) *$/)
-    if (!item) break
-    added.push(item[1])
-  }
-  assert.deepEqual(added.sort(), ["CHOWN", "DAC_OVERRIDE", "SETGID", "SETUID"])
+  assert.match(entrypoint, /docker compose exec brief-lens claude auth login/)
 })
 
 test("the image marks itself as a container for the Web UI badge", { skip }, () => {

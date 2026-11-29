@@ -1,62 +1,45 @@
 # Running brief-lens in Docker
 
-Run the Web UI in a container that uses the Claude login already set up on your
-machine. No `ANTHROPIC_API_KEY` is involved: the container's `claude` CLI uses the same
-OAuth login (paid Claude plan) as the one on the host.
+Run the Web UI in a container. The container has its own Claude login: you sign in once
+inside it, with the same paid Claude plan as on the host. No `ANTHROPIC_API_KEY` is
+involved, and the host's login is neither read nor copied.
 
 > **Status:** written for [#622](https://github.com/KazusaNakagawa/ai-agent-cli/issues/622).
-> A briefing run and a Q&A chat work on a macOS host with Rancher Desktop. Docker Desktop
-> is still unproven, and token refresh breaks the host login (below) — see
+> Checked on a macOS host with Rancher Desktop. Docker Desktop is still unproven — see
 > [Verification status](#verification-status).
-
-> **Warning: using this can log the host `claude` out** ([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)).
-> The container works on a copy of your host login. When it refreshes the token, the host's
-> copy stops working and the host `claude` asks for `/login`. Until this is fixed, run the
-> container only if you can accept that, and
-> [remove the container's login](#security-posture) when you are done.
 
 ## Quick start
 
-Requires Docker (Docker Desktop or Rancher Desktop on macOS) and a logged-in `claude` CLI on the host.
+Requires Docker (Docker Desktop or Rancher Desktop on macOS).
 
 ```bash
-docker/sync-claude-auth.sh      # export the host's Claude login (once, and when it changes)
-docker compose up --build
+docker compose up --build -d
+docker compose exec brief-lens claude auth login   # once
 ```
 
-Run the script first. The credentials folder is mounted with `create_host_path: false`, so
-if it does not exist yet `docker compose` stops with "bind source path does not exist"
-instead of creating it as a root-owned directory the script could not then write to.
+The login command prints a URL. Open it in your browser, approve, and paste the code back
+into the terminal (not anywhere else). Then open <http://localhost:3000>. Stop with
+`docker compose down`; the login stays in a volume.
 
-Then open <http://localhost:3000>. Stop with Ctrl-C, or `docker compose down`.
 The first start installs the Python environment into the data volume and takes a few
 minutes; later starts are quick.
 
 Use another host port with `BRIEF_LENS_PORT=3100 docker compose up`.
 
+**Upgrading from the version that copied the host login** (`docker/sync-claude-auth.sh`):
+rebuild with `docker compose up --build -d`. On its first start the new container removes
+the copied login from the volume (transcripts are kept), then log in as above. Delete the
+exported file on the host yourself: `rm -r ~/.brief-lens-docker/claude-auth`.
+
 ## How Claude is reached
 
-A macOS `claude` binary cannot run in a Linux container, and on macOS the login lives in
-the Keychain, not in a file. So:
+The Linux `claude` CLI pinned in the `Dockerfile` keeps its own OAuth login in
+`/home/node/.claude`, in the `claude-state` volume. It renews its tokens there without
+touching the host's login.
 
-1. `docker/sync-claude-auth.sh` reads the login with `security find-generic-password -s
-   "Claude Code-credentials"` (on Linux hosts it copies `~/.claude/.credentials.json`)
-   and writes it to `~/.brief-lens-docker/claude-auth/.credentials.json` (directory
-   0700, file 0600). The token is never printed.
-2. `compose.yaml` mounts that directory **read-only** at `/run/claude-auth`.
-3. The container entrypoint copies the file to `~/.claude/.credentials.json` for the
-   Linux `claude` CLI (pinned in the `Dockerfile`) and starts brief-lens. That file lives
-   in a persistent volume, and the CLI may refresh the tokens in it, so a restart does not
-   blindly put the host export back: it replaces the installed login only when there is
-   none, or when the export's access token expires later. Re-running the sync script after
-   a host login change therefore takes effect on the next start.
-
-The same idea is used by [MulmoClaude](https://github.com/receptron/mulmoclaude), which
-exports the Keychain item at startup and mounts the result into its sandbox.
-Alternatives considered: a host-side bridge that runs the host's `claude` (needs its own
-authentication and a narrow command surface), and `claude setup-token` (a separate
-long-lived token to manage). API-key mode stays a fallback only; compose never passes
-`ANTHROPIC_API_KEY`, and `cli` auth mode strips it anyway.
+An earlier version copied the host's login into the container. That was dropped because a
+token refresh in the container logged the host `claude` out
+([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)).
 
 ## Security posture
 
@@ -72,26 +55,22 @@ long-lived token to manage). API-key mode stays a fallback only; compose never p
   or `[::1]`. The HTML shell of a page is still served, but every data call behind it gets a
   403. Open `http://localhost:3000`; a LAN address or `host.docker.internal` does not work
   even if the port were published more widely.
-- The entrypoint starts as root only to read the mounted login (its owner is the host
-  user, which is not the image's `node` uid) and hand a copy to `node`; it then switches
-  to `node` with `setpriv`, dropping every capability and setting no-new-privs, before
-  anything else runs. The container itself keeps just `CHOWN`, `DAC_OVERRIDE`, `SETUID`
-  and `SETGID` for that step, and `no-new-privileges` is set.
+- The container runs as the unprivileged `node` user with every capability dropped and
+  `no-new-privileges` set.
 - No secret is baked into the image; `.dockerignore` keeps personal config, `.env`,
   `input/` and `output/` out of the build context.
-- The exported login is a plaintext file on the host (mode 0600, like the CLI's own
-  file on Linux). The container keeps a second copy in the `claude-state` volume, which
-  `docker compose down` does not delete. To remove both when done:
-  `docker compose down`, `docker volume rm brief-lens_claude-state` (this also deletes the
-  container's Claude transcripts, which the Monitor screen reads), then
-  `rm -r ~/.brief-lens-docker/claude-auth`.
+- The login is stored in the `claude-state` volume (file mode 0600), readable by anyone who
+  can control Docker on this machine. It grants more than model access: your claude.ai
+  connectors are reachable with it. `docker compose down` keeps it; to remove it, run
+  `docker compose down` and `docker volume rm brief-lens_claude-state` (this also deletes
+  the container's Claude transcripts, which the Monitor screen reads).
 
 ## Data
 
 | Volume | Mounted at | Holds |
 |---|---|---|
 | `brief-lens-data` | `/data` (`BRIEF_LENS_HOME`) | config, briefings, journal, uploads, venv, session token |
-| `claude-state` | `/home/node/.claude` | the container's own Claude config and transcripts |
+| `claude-state` | `/home/node/.claude` | the container's Claude login, config and transcripts |
 
 Back up or inspect the data with `docker run --rm -v brief-lens_brief-lens-data:/data
 alpine ls /data`. `docker compose down -v` deletes both volumes.
@@ -129,12 +108,14 @@ There is no keyring in the container, so saving them from the Web UI is explaine
 unavailable (#616). Use the `.env` route instead:
 
 ```bash
-docker compose exec -T -u node brief-lens sh -c 'umask 077; cat > /data/.env' < my.env
+docker compose exec -T brief-lens sh -c 'umask 077; cat > /data/.env' < my.env
 docker compose restart
 ```
 
-`-u node` matters: without it the file belongs to root with mode 0600 and the app
-cannot read it. `my.env` uses the variable names of [`.env.example`](../../.env.example).
+A `/data/.env` that an earlier version of this guide left owned by root cannot be read by
+the app; give it back with
+`docker run --rm -v brief-lens_brief-lens-data:/data alpine chown 1000:1000 /data/.env`.
+`my.env` uses the variable names of [`.env.example`](../../.env.example).
 Put only the services you want the container to post to in it.
 
 ## Parity with a macOS install
@@ -143,8 +124,8 @@ Put only the services you want the container to post to in it.
 
 | Item | Expected in the container | Verified |
 |---|---|---|
-| Briefing run (incl. WebSearch) | works with the exported login | yes |
-| Q&A chat | works with the exported login | yes |
+| Briefing run (incl. WebSearch) | works with the container's login | yes (with the earlier copied login) |
+| Q&A chat | works with the container's login | yes (with the earlier copied login) |
 | Chat attachments | stored under `/data/input` | yes (image) |
 | Journal | stored under `/data/output` | not yet |
 | Monitor | shows **only the container's own** usage: it reads `~/.claude/projects/` of the container, not the host's | limitation |
@@ -156,37 +137,31 @@ Put only the services you want the container to post to in it.
 
 ## Verification status
 
-Checked on macOS (arm64) with Rancher Desktop, using the real Keychain login:
+Checked on macOS (arm64) with Rancher Desktop, with a real Claude login:
 
 - `docker compose up --build` works as written and the Web UI opens from the host browser.
 - The port is published on `127.0.0.1` only; the Mac's own LAN address is refused, and an
   API request with a foreign `Host` gets a 403.
-- The app runs as uid 1000 with no capabilities, and the credentials mount is read-only.
-  The init process (`docker-init`) stays root.
-- The Linux `claude` accepts the exported login. A briefing run and a Q&A chat with an
-  image attachment succeed.
+- The app runs as uid 1000 with no capabilities.
+- A login made inside the container with `claude auth login` answers calls, renews itself
+  after a forced expiry, and leaves the host `claude` working (see below).
+- With the earlier copied login, a briefing run and a Q&A chat with an image attachment
+  succeeded.
 
 Checked earlier in a Linux sandbox with a Docker daemon (image built from this `Dockerfile` with
-three substitutions, listed below; run with the capability set from `compose.yaml`):
+three substitutions, listed below; run with the capability set `compose.yaml` had at the time):
 
 - The build stage (`npm ci` + `scripts/build.mjs`), the pinned `claude` CLI install, and the
   first-run Python environment (`uv` with `UV_PYTHON_PREFERENCE=only-system`) all work.
 - The app comes up and the container reports `healthy`.
-- The entrypoint reads credentials from a read-only mount owned by another uid, installs them
-  for `node`, and then drops to `node`: the launcher, uvicorn and Next.js all run as uid 1000
-  with an empty capability set. (A first version left the login unreadable and then in the
-  wrong home directory; both were found this way and fixed.)
 - The API listens on `127.0.0.1` only; the Web UI on `0.0.0.0` inside the container.
 - The Web UI answers for `Host: localhost` and returns 403 for a LAN address and for
   `host.docker.internal`.
-- The Linux `claude` treats a `.credentials.json` in the Keychain's JSON shape as an OAuth
-  login and tries to use it. With a fake token it ends in "OAuth session expired and could
-  not be refreshed", not "Not logged in".
 
 The `docker` workflow (`.github/workflows/docker.yml`) repeats the build and boot on every
 relevant PR with the real `Dockerfile` and `compose.yaml` — including the `apt` and `uv`
 layers — and checks the published port, that the runner's LAN address is refused, the host
-guard, the privilege drop, the installed login, Python 3.11-3.13, the `claude` CLI and the CJK
+guard, the unprivileged user, that a login survives recreating the container, Python 3.11-3.13, the `claude` CLI and the CJK
 fonts. It never calls Claude; the real login was checked by hand on macOS (above).
 
 Not covered by the manual sandbox run, because of the sandbox: `apt-get` (the network policy blocked
@@ -208,41 +183,26 @@ Still to prove:
 
 ## Token refresh check
 
-**Result (2026-11-29, macOS, Rancher Desktop): the host login breaks.** After a forced
-refresh in the container, which returned a new access token and a new refresh token, the
-host `claude` required `/login`. A natural expiry is expected to behave the same way. The
-reverse direction (the host refreshes first and the container then fails) is not tested.
+**Results (2026-11-29, macOS, Rancher Desktop).** With the copied host login, a forced
+refresh in the container made the host `claude` require `/login`. With a login made inside
+the container, the same forced refresh left the host answering normally, and the two held
+different refresh tokens. Not yet seen: the host's own refresh afterwards.
 
-To repeat it, for example after changing how the container logs in. It needs no waiting,
-but **be ready to log in again on the host**:
+To repeat it, with the container running and logged in:
 
-1. Start from a clean state, so the container cannot keep a login from an earlier run:
-   `docker compose down`, then `docker volume rm brief-lens_claude-state` if it exists
-   (this deletes the container's Claude transcripts, which the Monitor screen reads).
-   Then `docker/sync-claude-auth.sh` and `docker compose up -d`.
-2. `docker/verify-token-refresh.sh --yes`. It marks the container's login as expired,
+1. `docker/verify-token-refresh.sh --yes`. It marks the container's login as expired,
    makes one small Claude call, and reports whether the token was refreshed and whether
-   the refresh token changed. It prints no token, and stops if the container's login is not
-   the one just exported.
-3. On the host, run `claude` and send one message. Being asked to log in means the host
-   login broke. A normal answer is not yet a pass: wait until the host's own token has
-   expired (several hours) and try again.
-4. Clean up: `docker compose down`, `docker volume rm brief-lens_claude-state`,
-   `rm -r ~/.brief-lens-docker/claude-auth`.
-
-Do not restart the container between steps 1 and 3: a newer host export would replace the
-container's login.
+   the refresh token changed. It prints no token.
+2. On the host, run `claude` and send one message. Being asked to log in is a failure. A
+   normal answer is not yet a pass: use it again after the host's own token has expired
+   (several hours).
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
-| `bind source path does not exist` from `docker compose` | The credentials folder is missing. Run `docker/sync-claude-auth.sh` first. |
-| `sync-claude-auth: ... exists but you cannot write to it` | Compose created the folder as root on an earlier run. `sudo rm -r` it, then run the script before `docker compose`. |
-| `no Claude credentials at /run/claude-auth/...` in the log | Run `docker/sync-claude-auth.sh`, then `docker compose restart`. |
-| `keeping the container's login (the host export is not newer)` after a host re-login | The container holds a login that expires later than the export. To force the export: `docker compose exec -u node brief-lens rm /home/node/.claude/.credentials.json`, then `docker compose restart`. |
-| The host `claude` asks for `/login` after using the container | The container refreshed the shared login ([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)). Run `/login` on the host. |
-| Requests fail with an auth error after some hours | The exported token expired. Run `claude` on the host, re-run `docker/sync-claude-auth.sh`, restart the container. |
+| `Not logged in` | Run `docker compose exec brief-lens claude auth login`. |
+| The host `claude` asks for `/login` after using the container | The container still runs an earlier version that copies the host login. See "Upgrading" in [Quick start](#quick-start). |
 | `port is already allocated` | Another process uses 3000: `BRIEF_LENS_PORT=3100 docker compose up`. |
 | The log says `localhost:3000` although you set `BRIEF_LENS_PORT` | The log shows the port inside the container. Open the host port you set. |
 | Container stays "starting" for minutes on first run | The Python environment is being installed into `/data`; follow `docker compose logs -f`. |

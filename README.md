@@ -111,14 +111,14 @@ A screen-by-screen walkthrough (Japanese) is in the [user guide](https://kazusan
 
 ### Docker (for Linux)
 
-The npx install is developed and used on macOS. On Linux, run the Web UI in a container instead; it uses your host's Claude login, so no API key is needed.
+The npx install is developed and used on macOS. On Linux, run the Web UI in a container instead. You sign in once inside the container, so no API key is needed.
 
 ```bash
-docker/sync-claude-auth.sh   # export the host's Claude login (again whenever it changes)
-docker compose up --build   # then open http://localhost:3000
+docker compose up --build -d
+docker compose exec brief-lens claude auth login   # once; then open http://localhost:3000
 ```
 
-The Web UI is published to the host's loopback only. Design, security notes and what is not verified yet: [docs/guides/docker.md](docs/guides/docker.md). **Known issue:** a token refresh in the container logs the host `claude` out ([#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)).
+The Web UI is published to the host's loopback only. Design, security notes and what is not verified yet: [docs/guides/docker.md](docs/guides/docker.md).
 
 ### From source
 

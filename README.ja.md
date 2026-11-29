@@ -111,14 +111,14 @@ npx brief-lens            # 初回は ~/.brief-lens と Python バックエン�
 
 ### Docker（Linux 向け）
 
-npx 版は macOS で開発・利用しています。Linux ではホストに直接入れず、コンテナで Web UI を動かします。ホストの Claude ログインを使うので、API キーは不要です。
+npx 版は macOS で開発・利用しています。Linux ではホストに直接入れず、コンテナで Web UI を動かします。コンテナ内で一度ログインするので、API キーは不要です。
 
 ```bash
-docker/sync-claude-auth.sh   # ホストの Claude ログインを書き出す（ログインが変わったら再実行）
-docker compose up --build   # そのあと http://localhost:3000 を開く
+docker compose up --build -d
+docker compose exec brief-lens claude auth login   # 初回のみ。そのあと http://localhost:3000 を開く
 ```
 
-Web UI はホストのループバックにだけ公開されます。設計、セキュリティ、未検証の項目は [docs/guides/docker.md](docs/guides/docker.md) を参照。**既知の問題:** コンテナでトークンが更新されると、ホストの `claude` がログアウトします（[#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)）。
+Web UI はホストのループバックにだけ公開されます。設計、セキュリティ、未検証の項目は [docs/guides/docker.md](docs/guides/docker.md) を参照。
 
 ### ソースから
 
