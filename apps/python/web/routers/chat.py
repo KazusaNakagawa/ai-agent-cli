@@ -51,9 +51,11 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -644,7 +646,7 @@ class ChatNotionImportBody(BaseModel):
 # built-in tools down to what the skill declares — `--allowedTools` alone only
 # adds approvals, and the operator's settings may already allow `Bash(*)` — and
 # only the skill's three Notion MCP tools are pre-approved.
-NOTION_IMPORT_BUILTIN_TOOLS = ("Skill", "Write", "Read")
+NOTION_IMPORT_BUILTIN_TOOLS = ("Write", "Read")
 NOTION_IMPORT_MCP_TOOLS = (
     "mcp__claude_ai_Notion__notion-search",
     "mcp__claude_ai_Notion__notion-create-pages",
@@ -672,7 +674,8 @@ def _build_skill_prompt(body: ChatNotionImportBody) -> str:
     """
     slug = f"chat-{body.date}"
     return (
-        f"以下の Q&A を `/notion-import {slug}` スキルで Notion の "
+        f"システムプロンプトの notion-import の手順に従い（topic-slug は `{slug}`、"
+        f"今日の日付は {datetime.now():%Y-%m-%d}）、以下の Q&A を Notion の "
         f"「マーケットブリーフィング — {body.date}」ページ末尾に追記してください。\n"
         "対象ページが見つからない場合は SKILL の手順どおり処理を停止し、その旨を簡潔に報告してください。\n\n"
         "## Question\n"
@@ -773,6 +776,38 @@ def _skill_workdir() -> Path:
     return REPO_ROOT
 
 
+def _notion_import_skill() -> str | None:
+    """The user's /notion-import instructions, without the frontmatter.
+
+    Passed as system prompt text because the run loads no settings (#641), which
+    also means the CLI does not discover user skills.
+    """
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
+    try:
+        text = (Path(config_dir) / "skills" / "notion-import" / "SKILL.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.DOTALL).strip() or None
+
+
+def _collect_skill_output(workdir: Path) -> None:
+    """Move the markdown the run wrote under ``output/`` to its usual place.
+
+    Only regular ``.md`` files: the run's directory is the one place it could
+    write, and nothing else from it is trusted.
+    """
+    produced = [p for p in (workdir / "output").glob("*.md") if p.is_file() and not p.is_symlink()]
+    if not produced:
+        return
+    target = _skill_workdir() / "output"
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        for path in produced:
+            shutil.move(path, target / path.name)
+    except OSError:
+        logger.warning("failed to keep the notion-import markdown output", exc_info=True)
+
+
 def _with_local_note(detail: str, local_path: Path | None, local_error: str | None) -> str:
     """Append the local-mirror outcome to a Notion-failure ``detail`` string.
 
@@ -842,18 +877,30 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
             ),
         )
 
-    workdir = _skill_workdir()
-    workdir.mkdir(parents=True, exist_ok=True)
+    skill = _notion_import_skill()
+    if skill is None:
+        raise HTTPException(
+            status_code=502,
+            detail=_with_local_note(
+                "The /notion-import skill is not installed (~/.claude/skills/notion-import/SKILL.md).",
+                local_path,
+                local_error,
+            ),
+        )
+
     cmd = [
         claude_path,
         "-p",
         _build_skill_prompt(body),
+        "--append-system-prompt", skill,
         "--permission-mode", "acceptEdits",
         "--tools", ",".join(NOTION_IMPORT_BUILTIN_TOOLS),
         "--allowedTools", ",".join(NOTION_IMPORT_MCP_TOOLS),
+        # No settings: an allow rule there would widen what this run can reach
+        # (other connectors, files outside its directory).
+        "--setting-sources", "",
         "--output-format", "stream-json",
         "--verbose",
-        "--add-dir", str(workdir),
         "--model", body.model,
     ]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
@@ -864,7 +911,12 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
     # interactive `claude` CLI sees in the operator's shell.
     env["NOTION_API_KEY"] = api_key
     env["NOTION_DATABASE_ID"] = database_id
+    # Account connectors connect asynchronously; wait, or the Notion tools are
+    # missing on the first turn.
+    env["MCP_CONNECTION_NONBLOCKING"] = "0"
 
+    paths.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    workdir = Path(tempfile.mkdtemp(prefix="notion-import-", dir=paths.STATE_DIR))
     try:
         result = subprocess.run(
             cmd,
@@ -885,6 +937,9 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
                 local_error,
             ),
         ) from None
+    finally:
+        _collect_skill_output(workdir)
+        shutil.rmtree(workdir, ignore_errors=True)
 
     if result.returncode != 0:
         stderr = (result.stderr or "")[:500]
