@@ -34,9 +34,8 @@ fi
 
 # Optional sanity check (needs python3): the expected JSON with an access and a
 # refresh token (without them the CLI only says "Not logged in"), and the access token not
-# yet expired. An expired token is still copied — the CLI refreshes it with the
-# refresh token — but say so, because a refresh inside the container is the one
-# thing this setup has not been verified to survive (see docs/guides/docker.md).
+# yet expired. An expired token is refused: the container would refresh it on its
+# first call, and a refresh inside the container logs the host out (#636).
 if command -v python3 >/dev/null 2>&1; then
   status="$(printf '%s' "$creds" | python3 -c '
 import json, sys, time
@@ -54,8 +53,9 @@ print("expired" if isinstance(exp, (int, float)) and exp / 1000 < time.time() el
       echo "sync-claude-auth: the stored login is not the expected JSON (no OAuth access/refresh token); not copying it." >&2
       exit 1 ;;
     expired)
-      echo "sync-claude-auth: the access token has expired. Copying anyway; if requests fail," >&2
-      echo "  run \`claude\` on this machine (it refreshes the login) and run this script again." >&2 ;;
+      echo "sync-claude-auth: the access token has expired; not copying it." >&2
+      echo "  Run \`claude\` on this machine (it refreshes the login), then run this script again." >&2
+      exit 1 ;;
   esac
 fi
 
@@ -80,3 +80,4 @@ trap - EXIT
 
 echo "sync-claude-auth: wrote $OUT_DIR/.credentials.json (mode 600)."
 echo "  Start the app with: docker compose up --build"
+echo "  Warning: when the container refreshes this login, the host claude is logged out (#636)." >&2

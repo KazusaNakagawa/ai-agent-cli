@@ -115,8 +115,12 @@ docker compose up --build</code></pre>
   <li><strong>Monitor</strong> — コンテナ自身の Claude Code の利用分だけが表示され、ホストの利用分は含まれません。</li>
 </ul>
 <div class="callout callout--warn">
+  <span class="callout__title">コンテナを使うと、ホストの <code>claude</code> がログアウトすることがあります。</span>
+  コンテナはホストのログインのコピーを使います。コンテナがトークンを更新すると、ホストの <code>claude</code> で <code>/login</code> が必要になります（<a href="https://github.com/KazusaNakagawa/ai-agent-cli/issues/636">#636</a>）。
+</div>
+<div class="callout callout--warn">
   <span class="callout__title">一部の環境と操作はまだ確認できていません。</span>
-  ブリーフィングと Q&amp;A は、macOS の Rancher Desktop で動くことを確認しました。Docker Desktop での動作、トークンの更新後もホストの <code>claude</code> が使えるか、LAN の別の端末から接続できないことなど、未検証の項目は <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#verification-status">docs/guides/docker.md</a> にまとめています。
+  ブリーフィングと Q&amp;A は、macOS の Rancher Desktop で動くことを確認しました。Docker Desktop での動作、LAN の別の端末から接続できないことなど、未検証の項目は <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#verification-status">docs/guides/docker.md</a> にまとめています。
 </div>
 
 <h2 id="side-by-side">clone したリポジトリと併用する</h2>

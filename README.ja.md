@@ -118,7 +118,7 @@ docker/sync-claude-auth.sh   # ホストの Claude ログインを書き出す�
 docker compose up --build   # そのあと http://localhost:3000 を開く
 ```
 
-Web UI はホストのループバックにだけ公開されます。設計、セキュリティ、未検証の項目は [docs/guides/docker.md](docs/guides/docker.md) を参照。
+Web UI はホストのループバックにだけ公開されます。設計、セキュリティ、未検証の項目は [docs/guides/docker.md](docs/guides/docker.md) を参照。**既知の問題:** コンテナでトークンが更新されると、ホストの `claude` がログアウトします（[#636](https://github.com/KazusaNakagawa/ai-agent-cli/issues/636)）。
 
 ### ソースから
 
