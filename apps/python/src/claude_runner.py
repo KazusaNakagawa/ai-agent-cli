@@ -485,6 +485,9 @@ def run_claude(
         "--output-format", "stream-json",
         "--verbose",
         "--include-partial-messages",
+        # --allowedTools only adds approvals, and the local settings may already
+        # allow a shell; --tools removes every other built-in tool (#639).
+        "--tools", "WebSearch",
         "--allowedTools", "WebSearch",
         "--model", model,
         # Project-level settings.local.json can pre-approve Skill(*) and MCP

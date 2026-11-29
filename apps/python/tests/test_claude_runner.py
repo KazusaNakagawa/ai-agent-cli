@@ -135,6 +135,10 @@ class TestRunClaude:
 
         assert "--disable-slash-commands" in captured["cmd"]
         assert "--strict-mcp-config" in captured["cmd"]
+        # #639: --allowedTools only adds approvals; --tools removes the rest
+        # (the shell included) whatever the local settings pre-approve.
+        cmd = captured["cmd"]
+        assert cmd[cmd.index("--tools") + 1] == "WebSearch"
 
 
 class TestRunClaudeUsageLogging:
