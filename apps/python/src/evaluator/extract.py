@@ -64,7 +64,11 @@ def parse_claims(raw: str, date_str: str) -> list[dict]:
 
 
 def extract_one(date_str: str) -> list[dict]:
-    body = storage.briefing_path(date_str).read_text(encoding="utf-8")
+    body = storage.read_briefing(date_str)
+    if not body.strip():
+        # Nothing is saved: cached claims are never re-extracted.
+        logger.info("eval-extract: %s has no briefing yet, skipping", date_str)
+        return []
     prompt = render("eval_extract", briefing=body)
     raw = run_claude(prompt, label=f"eval-extract {date_str}")
     claims = parse_claims(raw, date_str)
