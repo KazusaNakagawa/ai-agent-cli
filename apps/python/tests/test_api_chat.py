@@ -22,7 +22,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src import chat_job_store, credentials, paths, state as state_mod
+from src import chat_job_store, credentials, state as state_mod
 
 pytestmark = pytest.mark.usefixtures("isolated_state")
 
@@ -712,7 +712,7 @@ async def test_chat_job_is_gc_after_grace_period(
 
 
 # ---------------------------------------------------------------------------
-# POST /api/chat/notion-import — delegates to /notion-import skill via claude CLI
+# POST /api/chat/notion-import — local mirror + Notion API append (#655)
 # ---------------------------------------------------------------------------
 
 
@@ -732,338 +732,6 @@ def _seed_notion_creds():
     cred_mod.set_credential("NOTION_DATABASE_ID", "db-test")
 
 
-@pytest.fixture(autouse=True)
-def notion_skill(tmp_path, monkeypatch):
-    """A stand-in user skill and state dir, so no test reads or writes the real ones."""
-    config_dir = tmp_path / "claude-config"
-    skill = config_dir / "skills" / "notion-import" / "SKILL.md"
-    skill.parent.mkdir(parents=True)
-    skill.write_text("---\nname: notion-import\nallowed-tools: Bash\n---\n\nSKILL-BODY-MARKER\n", encoding="utf-8")
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config_dir))
-    monkeypatch.setattr(paths, "STATE_DIR", tmp_path / "state-dir")
-    return skill
-
-
-def _stream_json_result(text: str) -> str:
-    """Build a minimal --output-format stream-json stdout containing a result
-    record with the given final text."""
-    import json as _json
-    return _json.dumps({"type": "result", "subtype": "success", "result": text}) + "\n"
-
-
-def _stream_json_appended(text: str, *, is_error: bool = False, tool: str = "notion-update-page") -> str:
-    """A run that called a Notion tool and then printed ``text``."""
-    import json as _json
-    name = f"mcp__claude_ai_Notion__{tool}"
-    records = [
-        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": name, "input": {}}]}},
-        {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": is_error}]}},
-    ]
-    return "".join(_json.dumps(r) + "\n" for r in records) + _stream_json_result(text)
-
-
-def _fake_run_factory(stdout: str = "", stderr: str = "", returncode: int = 0):
-    """Return a fake subprocess.run that records the call and returns a
-    CompletedProcess-shaped object. The first positional arg (cmd list) is
-    captured into `.calls` so tests can assert on flags / model selection."""
-    calls: list[dict] = []
-
-    class _Result:
-        def __init__(self):
-            self.stdout = stdout
-            self.stderr = stderr
-            self.returncode = returncode
-
-    def factory(cmd, **kwargs):
-        calls.append({"cmd": cmd, "kwargs": kwargs})
-        return _Result()
-
-    factory.calls = calls  # type: ignore[attr-defined]
-    return factory
-
-
-async def test_chat_notion_import_400_when_both_credentials_missing(
-    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir
-):
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 400
-    detail = response.json()["detail"]
-    assert "NOTION_API_KEY" in detail
-    assert "NOTION_DATABASE_ID" in detail
-
-
-async def test_chat_notion_import_400_when_api_key_missing(
-    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir
-):
-    from src import credentials as cred_mod
-    cred_mod.set_credential("NOTION_DATABASE_ID", "db-test")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 400
-    detail = response.json()["detail"]
-    assert "NOTION_API_KEY" in detail
-    assert "NOTION_DATABASE_ID" not in detail
-
-
-async def test_chat_notion_import_success_invokes_skill_and_extracts_url(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    page_url = "https://www.notion.so/created-page-abc123"
-    factory = _fake_run_factory(
-        stdout=_stream_json_appended(
-            f"追記しました。\nNotion: {page_url}\n保存: output/chat-2026-05-30_2026-05-30.md"
-        ),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={
-            "date": "2026-05-30",
-            "question": "半導体セクターの新着リスクは？",
-            "answer": "TSMC の地政学リスクと NVDA 在庫…",
-            "model": "opus",
-        },
-    )
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["url"] == page_url
-    assert "追記しました" in payload["summary"]
-    # The local mirror is reported per-target so the operator can see both
-    # destinations from a single response.
-    assert payload["local_saved"] is True
-    assert payload["local_path"].endswith("briefing_2026-05-30.md")
-    assert payload["local_error"] is None
-
-    # The CLI invocation carries the Q&A, the model and the skill's text.
-    cmd = factory.calls[0]["cmd"]
-    prompt = cmd[cmd.index("-p") + 1]
-    assert "chat-2026-05-30" in prompt
-    assert "半導体セクターの新着リスクは？" in prompt
-    assert "TSMC" in prompt
-    # The Q&A text is untrusted (answers can quote web pages), so the run must
-    # not bypass permissions: built-in tools are cut down to what the skill
-    # needs and only its three Notion MCP tools are pre-approved.
-    assert "bypassPermissions" not in cmd
-    assert cmd[cmd.index("--permission-mode") + 1] == "acceptEdits"
-    assert set(cmd[cmd.index("--tools") + 1].split(",")) == {"Write", "Read"}
-    # #641: no settings, so no allow rule can widen the run; the skill is passed as text.
-    assert cmd[cmd.index("--setting-sources") + 1] == ""
-    system = cmd[cmd.index("--append-system-prompt") + 1]
-    assert "SKILL-BODY-MARKER" in system and "allowed-tools" not in system
-    assert set(cmd[cmd.index("--allowedTools") + 1].split(",")) == {
-        "mcp__claude_ai_Notion__notion-search",
-        "mcp__claude_ai_Notion__notion-create-pages",
-        "mcp__claude_ai_Notion__notion-update-page",
-    }
-    assert "stream-json" in cmd
-    assert cmd[cmd.index("--model") + 1] == "opus"
-    assert "--add-dir" not in cmd
-    # Runs in a throwaway directory outside the app, removed afterwards.
-    cwd = Path(factory.calls[0]["kwargs"]["cwd"])
-    assert cwd.parent == paths.STATE_DIR
-    assert not cwd.exists()
-    # Account connectors connect asynchronously; without waiting, the Notion
-    # tools are not there on the first turn.
-    assert factory.calls[0]["kwargs"]["env"]["MCP_CONNECTION_NONBLOCKING"] == "0"
-    # Notion credentials must reach the subprocess env so a non-MCP fallback
-    # path (e.g. notion-client reading env directly) can still authenticate.
-    env = factory.calls[0]["kwargs"]["env"]
-    assert env.get("NOTION_API_KEY") == "k-test"
-    assert env.get("NOTION_DATABASE_ID") == "db-test"
-
-
-async def test_chat_notion_import_appends_to_local_briefing(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """On success, the Q&A is appended to briefing_<date>.md in addition to Notion."""
-    _seed_notion_creds()
-    existing = local_briefing_dir / "briefing_2026-05-30.md"
-    existing.write_text("# 既存ブリーフィング\n", encoding="utf-8")
-    factory = _fake_run_factory(
-        stdout=_stream_json_appended("done https://www.notion.so/abc"),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "半導体リスクは？", "answer": "TSMC の地政学…"},
-    )
-
-    assert response.status_code == 200
-    text = existing.read_text(encoding="utf-8")
-    assert "# 既存ブリーフィング" in text  # original content preserved
-    assert "## 追記: QA チャット (2026-05-30)" in text
-    assert "半導体リスクは？" in text
-    assert "TSMC の地政学…" in text
-
-
-async def test_chat_notion_import_creates_local_briefing_when_missing(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """When no briefing file exists for the date, it is created with the Q&A."""
-    _seed_notion_creds()
-    factory = _fake_run_factory(
-        stdout=_stream_json_appended("done https://www.notion.so/abc"),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-
-    assert response.status_code == 200
-    created = local_briefing_dir / "briefing_2026-05-30.md"
-    assert created.exists()
-    assert "Q?" in created.read_text(encoding="utf-8")
-
-
-async def test_chat_notion_import_appends_locally_twice_for_two_saves(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """Two saves for the same date append two blocks in call order rather than
-    overwriting each other."""
-    _seed_notion_creds()
-    factory = _fake_run_factory(
-        stdout=_stream_json_appended("done https://www.notion.so/abc"),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    for q, a in (("最初の質問", "最初の回答"), ("次の質問", "次の回答")):
-        response = await authed_client.post(
-            "/api/chat/notion-import",
-            json={"date": "2026-05-30", "question": q, "answer": a},
-        )
-        assert response.status_code == 200
-
-    text = (local_briefing_dir / "briefing_2026-05-30.md").read_text(encoding="utf-8")
-    assert text.count("## 追記: QA チャット (2026-05-30)") == 2
-    assert text.index("最初の質問") < text.index("次の質問")
-
-
-async def test_chat_notion_import_reports_local_failure_in_response(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir, caplog
-):
-    """A local-write OSError must not fail the successful Notion save, but it
-    must be surfaced to the client instead of only being logged."""
-    import logging
-
-    _seed_notion_creds()
-    factory = _fake_run_factory(
-        stdout=_stream_json_appended("done https://www.notion.so/abc"),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    def _boom(*_a, **_kw):
-        raise OSError("disk full")
-
-    monkeypatch.setattr("web.routers.chat._append_to_local_briefing", _boom)
-
-    with caplog.at_level(logging.WARNING):
-        response = await authed_client.post(
-            "/api/chat/notion-import",
-            json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-        )
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["url"] == "https://www.notion.so/abc"
-    assert payload["local_saved"] is False
-    assert "disk full" in payload["local_error"]
-    assert not (local_briefing_dir / "briefing_2026-05-30.md").exists()
-    assert "failed to append Q&A to local briefing" in caplog.text
-
-
-async def test_chat_notion_import_appends_locally_when_cli_exits_nonzero(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """The local mirror is written even when the Notion skill run fails, so a
-    Q&A is never lost just because the CLI blew up."""
-    _seed_notion_creds()
-    factory = _fake_run_factory(stdout="", stderr="boom", returncode=1)
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "落ちたときの質問", "answer": "落ちたときの回答"},
-    )
-
-    assert response.status_code == 502
-    text = (local_briefing_dir / "briefing_2026-05-30.md").read_text(encoding="utf-8")
-    assert "落ちたときの質問" in text
-    assert "落ちたときの回答" in text
-    # The error detail tells the operator the answer survived locally.
-    assert "briefing_2026-05-30.md" in response.json()["detail"]
-
-
-async def test_chat_notion_import_reports_local_failure_in_error_detail(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """When both destinations fail, the HTTP detail must say the local mirror
-    failed too — the operator would otherwise assume the Q&A is safe on disk."""
-    _seed_notion_creds()
-    factory = _fake_run_factory(stdout="", stderr="boom", returncode=1)
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    def _boom(*_a, **_kw):
-        raise OSError("disk full")
-
-    monkeypatch.setattr("web.routers.chat._append_to_local_briefing", _boom)
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "両方失敗の質問", "answer": "両方失敗の回答"},
-    )
-
-    assert response.status_code == 502
-    detail = response.json()["detail"]
-    assert "The local briefing save also failed: disk full" in detail
-    assert "saved locally" not in detail
-    assert not (local_briefing_dir / "briefing_2026-05-30.md").exists()
-
-
-async def test_chat_notion_import_error_detail_falls_back_when_oserror_has_no_message(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """An OSError that stringifies to "" must not leave a bare "failed: ." tail."""
-    _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: None)
-
-    def _boom(*_a, **_kw):
-        raise OSError()
-
-    monkeypatch.setattr("web.routers.chat._append_to_local_briefing", _boom)
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "無言エラー質問", "answer": "無言エラー回答"},
-    )
-
-    assert response.status_code == 502
-    assert "The local briefing save also failed: unknown error" in response.json()["detail"]
-
-
 def test_display_path_is_repo_relative_and_never_absolute(tmp_path):
     """Reported paths must not expose the absolute server filesystem layout."""
     from web.routers.chat import BRIEFING_DIR, REPO_ROOT, _display_path
@@ -1076,227 +744,6 @@ def test_display_path_is_repo_relative_and_never_absolute(tmp_path):
     # bare filename rather than falling back to the absolute path.
     outside = tmp_path / "output" / "briefing" / "briefing_2026-05-30.md"
     assert _display_path(outside) == "briefing_2026-05-30.md"
-
-
-async def test_chat_notion_import_appends_locally_when_no_notion_page(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    """404 (no briefing page in Notion) still leaves the Q&A on disk."""
-    _seed_notion_creds()
-    factory = _fake_run_factory(
-        stdout=_stream_json_result("対象ページが見つかりませんでした"),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "ページ無し質問", "answer": "ページ無し回答"},
-    )
-
-    assert response.status_code == 404
-    text = (local_briefing_dir / "briefing_2026-05-30.md").read_text(encoding="utf-8")
-    assert "ページ無し質問" in text
-    assert "briefing_2026-05-30.md" in response.json()["detail"]
-
-
-async def test_chat_notion_import_appends_locally_on_subprocess_timeout(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    import subprocess as sp
-
-    _seed_notion_creds()
-
-    def raise_timeout(*a, **kw):
-        raise sp.TimeoutExpired(cmd=a[0] if a else [], timeout=120)
-
-    monkeypatch.setattr("web.routers.chat.subprocess.run", raise_timeout)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "タイムアウト質問", "answer": "タイムアウト回答"},
-    )
-
-    assert response.status_code == 502
-    text = (local_briefing_dir / "briefing_2026-05-30.md").read_text(encoding="utf-8")
-    assert "タイムアウト質問" in text
-
-
-async def test_chat_notion_import_appends_locally_when_credentials_missing(
-    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir
-):
-    """Local markdown is the operator-owned artifact: it is written even when
-    Notion is not configured at all."""
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "未設定質問", "answer": "未設定回答"},
-    )
-
-    assert response.status_code == 400
-    text = (local_briefing_dir / "briefing_2026-05-30.md").read_text(encoding="utf-8")
-    assert "未設定質問" in text
-    assert "未設定回答" in text
-
-
-async def test_chat_notion_import_appends_locally_when_claude_binary_missing(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: None)
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "CLI 無し質問", "answer": "CLI 無し回答"},
-    )
-
-    assert response.status_code == 502
-    text = (local_briefing_dir / "briefing_2026-05-30.md").read_text(encoding="utf-8")
-    assert "CLI 無し質問" in text
-
-
-async def test_chat_notion_import_defaults_to_sonnet_model(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    factory = _fake_run_factory(
-        stdout=_stream_json_result("done https://www.notion.so/abc"),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-
-    cmd = factory.calls[0]["cmd"]
-    assert cmd[cmd.index("--model") + 1] == "sonnet"
-
-
-async def test_chat_notion_import_rejects_unknown_model(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!", "model": "gpt-4"},
-    )
-    assert response.status_code == 422
-
-
-async def test_chat_notion_import_404_when_skill_reports_no_briefing_page(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    # Skill ran cleanly (rc=0) but the result text contains no Notion URL —
-    # SKILL.md mandates this when the page isn't found.
-    factory = _fake_run_factory(
-        stdout=_stream_json_result(
-            "対象ページが見つかりませんでした: マーケットブリーフィング — 2026-05-30"
-        ),
-        returncode=0,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 404
-    # Skill's own report is echoed verbatim so the operator sees why.
-    assert "2026-05-30" in response.json()["detail"]
-    assert "対象ページが見つかりません" in response.json()["detail"]
-
-
-async def test_chat_notion_import_502_when_cli_exits_nonzero(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    factory = _fake_run_factory(
-        stdout="",
-        stderr="claude: authentication failed",
-        returncode=1,
-    )
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 502
-    assert "rc=1" in response.json()["detail"]
-
-
-async def test_chat_notion_import_502_when_claude_binary_missing(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: None)
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 502
-    assert "claude CLI not found" in response.json()["detail"]
-
-
-async def test_chat_notion_import_502_on_subprocess_timeout(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    import subprocess as sp
-    _seed_notion_creds()
-
-    def raise_timeout(*a, **kw):
-        raise sp.TimeoutExpired(cmd=a[0] if a else [], timeout=120)
-
-    monkeypatch.setattr("web.routers.chat.subprocess.run", raise_timeout)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 502
-    assert "did not finish" in response.json()["detail"]
-
-
-async def test_chat_notion_import_rejects_invalid_date(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "../foo", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 422
-
-
-async def test_chat_notion_import_rejects_empty_answer(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir
-):
-    _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-    response = await authed_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": ""},
-    )
-    assert response.status_code == 422
-
-
-async def test_chat_notion_import_requires_bearer(async_client):
-    response = await async_client.post(
-        "/api/chat/notion-import",
-        json={"date": "2026-05-30", "question": "Q?", "answer": "A!"},
-    )
-    assert response.status_code == 401
 
 
 class TestChatWithImagePath:
@@ -1583,27 +1030,6 @@ async def test_post_chat_skips_vault_retrieval_when_unconfigured(
     assert called == []
 
 
-# --- notion-import working directory (#485) ---
-
-
-def test_skill_workdir_defaults_to_repo_root(monkeypatch):
-    from src import paths
-    from web.routers.chat import REPO_ROOT, _skill_workdir
-
-    monkeypatch.setattr(paths, "DATA_HOME", paths.APP_ROOT)
-    assert _skill_workdir() == REPO_ROOT
-
-
-def test_skill_workdir_follows_data_home(monkeypatch, tmp_path):
-    """The skill writes ``output/<slug>_<date>.md`` relative to its cwd, so a
-    relocated data home must be the cwd or the file lands in the package."""
-    from src import paths
-    from web.routers.chat import _skill_workdir
-
-    monkeypatch.setattr(paths, "DATA_HOME", tmp_path)
-    assert _skill_workdir() == tmp_path
-
-
 async def test_chat_command_carries_the_tool_limits(authed_client, briefing_setup, monkeypatch):
     """#639: the Q&A command restricts tools and loads no MCP server."""
     factory = _make_popen()
@@ -1616,75 +1042,143 @@ async def test_chat_command_carries_the_tool_limits(authed_client, briefing_setu
     assert "--strict-mcp-config" in cmd
 
 
-async def test_chat_notion_import_moves_only_markdown_output_out(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir, tmp_path
-):
-    _seed_notion_creds()
-    dest = tmp_path / "dest"
-    monkeypatch.setattr("web.routers.chat._skill_workdir", lambda: dest)
-    outside = tmp_path / "secret.md"
-    outside.write_text("secret", encoding="utf-8")
+# ---------------------------------------------------------------------------
+# POST /api/chat/notion-import (#655)
+# ---------------------------------------------------------------------------
 
-    def run(cmd, **kwargs):
-        out = Path(kwargs["cwd"]) / "output"
-        out.mkdir()
-        (out / "chat-2026-05-30_2026-05-30.md").write_text("saved", encoding="utf-8")
-        (out / "evil.py").write_text("x", encoding="utf-8")
-        (out / "link.md").symlink_to(outside)
-        (Path(kwargs["cwd"]) / "stray.md").write_text("x", encoding="utf-8")
-        return _fake_run_factory(stdout=_stream_json_appended("https://www.notion.so/p1"))(cmd, **kwargs)
-
-    monkeypatch.setattr("web.routers.chat.subprocess.run", run)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
-
-    response = await authed_client.post(
-        "/api/chat/notion-import", json={"date": "2026-05-30", "question": "q", "answer": "a"}
-    )
-
-    assert response.status_code == 200
-    assert [p.name for p in (dest / "output").iterdir()] == ["chat-2026-05-30_2026-05-30.md"]
-    assert list(paths.STATE_DIR.iterdir()) == []
+_PAGE_URL = "https://www.notion.so/page-abc123"
+_BODY = {"date": "2026-05-30", "question": "半導体のリスクは？", "answer": "地政学リスクです。"}
 
 
-async def test_chat_notion_import_502_when_the_skill_is_not_installed(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir, notion_skill
-):
-    _seed_notion_creds()
-    notion_skill.unlink()
-    factory = _fake_run_factory()
-    monkeypatch.setattr("web.routers.chat.subprocess.run", factory)
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
+@pytest.fixture
+def fake_append(monkeypatch):
+    """Stand in for the Notion write; set ``error`` to make it fail."""
 
-    response = await authed_client.post(
-        "/api/chat/notion-import", json={"date": "2026-05-30", "question": "q", "answer": "a"}
-    )
+    class _Fake:
+        error: Exception | None = None
 
-    assert response.status_code == 502
-    assert "notion-import" in response.json()["detail"]
-    assert "saved locally" in response.json()["detail"]
-    assert factory.calls == []
+        def __init__(self):
+            self.calls: list[tuple] = []
+
+        def __call__(self, *args):
+            self.calls.append(args)
+            if self.error:
+                raise self.error
+            return _PAGE_URL
+
+    fake = _Fake()
+    monkeypatch.setattr("web.routers.chat.append_to_briefing_page", fake)
+    return fake
 
 
 @pytest.mark.parametrize(
-    "stdout",
+    ("present", "missing"),
     [
-        # Stopped without writing, but linked a near-miss page (what happened).
-        _stream_json_result("追記していません。候補: https://www.notion.so/near-miss"),
-        _stream_json_appended("失敗: https://www.notion.so/p1", is_error=True),
-        _stream_json_appended("作成のみ: https://www.notion.so/p1", tool="notion-create-pages"),
-        _stream_json_appended("検索のみ: https://www.notion.so/p1", tool="notion-search"),
+        ((), ("NOTION_API_KEY", "NOTION_DATABASE_ID")),
+        (("NOTION_DATABASE_ID",), ("NOTION_API_KEY",)),
     ],
 )
-async def test_chat_notion_import_is_not_success_without_a_page_update(
-    authed_client, isolated_keyring, clear_credential_env, monkeypatch, local_briefing_dir, stdout
+async def test_chat_notion_import_400_without_credentials(
+    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir, fake_append, present, missing
+):
+    from src import credentials as cred_mod
+
+    for name in present:
+        cred_mod.set_credential(name, "x")
+
+    response = await authed_client.post("/api/chat/notion-import", json=_BODY)
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert all(name in detail for name in missing)
+    assert not any(name in detail for name in present)
+    assert "saved locally" in detail
+    assert (local_briefing_dir / "briefing_2026-05-30.md").exists()
+    assert fake_append.calls == []
+
+
+async def test_chat_notion_import_writes_the_same_block_locally_and_to_notion(
+    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir, fake_append
 ):
     _seed_notion_creds()
-    monkeypatch.setattr("web.routers.chat.subprocess.run", _fake_run_factory(stdout=stdout))
-    monkeypatch.setattr("web.routers.chat.shutil.which", lambda _: "/fake/bin/claude")
+    target = local_briefing_dir / "briefing_2026-05-30.md"
+    target.write_text("# 既存ブリーフィング\n", encoding="utf-8")
 
-    response = await authed_client.post(
-        "/api/chat/notion-import", json={"date": "2026-05-30", "question": "q", "answer": "a"}
-    )
+    # ``model`` is what older clients sent; it is ignored.
+    response = await authed_client.post("/api/chat/notion-import", json={**_BODY, "model": "opus"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["url"] == _PAGE_URL
+    assert payload["local_saved"] is True
+    assert payload["local_path"].endswith("briefing_2026-05-30.md")
+    assert payload["local_error"] is None
+
+    markdown, date_str, api_key, database_id = fake_append.calls[0]
+    assert (date_str, api_key, database_id) == ("2026-05-30", "k-test", "db-test")
+    assert markdown.startswith("## 追記: QA チャット (2026-05-30)")
+    assert "**Q:** 半導体のリスクは？" in markdown and "地政学リスクです。" in markdown
+    local = target.read_text(encoding="utf-8")
+    assert local.startswith("# 既存ブリーフィング") and markdown in local
+
+
+async def test_chat_notion_import_502_when_notion_fails(
+    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir, fake_append
+):
+    from src.notifier.briefing_page import NotionAppendError
+
+    _seed_notion_creds()
+    fake_append.error = NotionAppendError("Notion rejected the request (object_not_found).")
+
+    response = await authed_client.post("/api/chat/notion-import", json=_BODY)
+
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert "object_not_found" in detail and "saved locally" in detail
+
+
+@pytest.mark.parametrize("message", ["disk full", ""])
+async def test_chat_notion_import_reports_a_local_failure(
+    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir, fake_append, monkeypatch, message
+):
+    from src.notifier.briefing_page import NotionAppendError
+
+    def broken(*_args):
+        raise OSError(message)
+
+    _seed_notion_creds()
+    monkeypatch.setattr("web.routers.chat._append_to_local_briefing", broken)
+
+    ok = await authed_client.post("/api/chat/notion-import", json=_BODY)
+    assert ok.status_code == 200
+    assert ok.json()["local_saved"] is False
+
+    fake_append.error = NotionAppendError("boom.")
+    failed = await authed_client.post("/api/chat/notion-import", json=_BODY)
+    assert f"local briefing save also failed: {message or 'unknown error'}." in failed.json()["detail"]
+
+
+@pytest.mark.parametrize("override", [{"date": "../etc"}, {"answer": ""}])
+async def test_chat_notion_import_rejects_invalid_input(authed_client, override):
+    response = await authed_client.post("/api/chat/notion-import", json={**_BODY, **override})
+    assert response.status_code == 422
+
+
+async def test_chat_notion_import_requires_bearer(async_client):
+    response = await async_client.post("/api/chat/notion-import", json=_BODY)
+    assert response.status_code == 401
+
+
+async def test_chat_notion_import_404_when_the_briefing_page_is_missing(
+    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir, fake_append
+):
+    from src.notifier.briefing_page import NotionPageNotFound
+
+    _seed_notion_creds()
+    fake_append.error = NotionPageNotFound("There is no briefing page for 2026-05-30 yet.")
+
+    response = await authed_client.post("/api/chat/notion-import", json=_BODY)
 
     assert response.status_code == 404
-    assert "saved locally" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert "no briefing page" in detail and "saved locally" in detail

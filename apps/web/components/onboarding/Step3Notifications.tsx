@@ -1,7 +1,7 @@
 "use client"
 import { useEffect, useState } from "react"
 
-import { Input } from "@/components/ui/input"
+import { SecretInput } from "@/components/ui/secret-input"
 import { credentialError } from "@/lib/credentials"
 import { WizardData } from "./Wizard"
 import { WizardShell } from "./wizard-shell"
@@ -19,13 +19,12 @@ type Field = {
   name: string
   label: string
   hint?: string
-  secret?: boolean
 }
 
 const FIELDS: Field[] = [
-  { name: "DISCORD_TOKEN", label: "Discord bot token", secret: true },
+  { name: "DISCORD_TOKEN", label: "Discord bot token" },
   { name: "CHANNEL_ID", label: "Discord channel id" },
-  { name: "NOTION_API_KEY", label: "Notion integration API key", secret: true },
+  { name: "NOTION_API_KEY", label: "Notion integration API key" },
   { name: "NOTION_DATABASE_ID", label: "Notion database id" },
 ]
 
@@ -48,7 +47,6 @@ export function Step3Notifications({
           name: "ANTHROPIC_API_KEY",
           label: "Anthropic API key",
           hint: "Required because you picked API mode in Step 1.",
-          secret: true,
         },
       ]
     : FIELDS
@@ -102,10 +100,12 @@ export function Step3Notifications({
       onBack={onBack}
     >
       {allFields.map((f) => (
-        <label key={f.name} className="block space-y-1">
-          <span className="text-sm font-medium">{f.label}</span>
-          <Input
-            type={f.secret ? "password" : "text"}
+        <div key={f.name} className="space-y-1">
+          <label htmlFor={`cred-${f.name}`} className="block text-sm font-medium">
+            {f.label}
+          </label>
+          <SecretInput
+            id={`cred-${f.name}`}
             value={values[f.name] ?? ""}
             onChange={(e) =>
               setValues((prev) => ({ ...prev, [f.name]: e.target.value }))
@@ -115,7 +115,7 @@ export function Step3Notifications({
           {f.hint && (
             <span className="text-xs text-muted-foreground">{f.hint}</span>
           )}
-        </label>
+        </div>
       ))}
     </WizardShell>
   )

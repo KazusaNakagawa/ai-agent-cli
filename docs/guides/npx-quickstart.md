@@ -92,8 +92,8 @@ in `~/.brief-lens/.env` (same variable names as [`.env.example`](../../.env.exam
 read when the keychain has no entry.
 
 On a machine without a keychain backend (for example inside the [Docker container](docker.md)),
-saving from the Web UI fails with a message saying so. Put the values in
-`~/.brief-lens/.env` instead and restart `brief-lens`.
+the Web UI saves values as plain text to `~/.brief-lens/.env` (mode 0600) and says so; they
+apply without a restart. Values may use letters, digits and `. _ : / + = -`.
 
 ## Running next to a repository checkout
 
@@ -128,8 +128,8 @@ security delete-generic-password -s brief-lens -a NOTION_API_KEY
 
 - **Scheduled runs** (launchd/cron morning briefings, sleep recovery) are clone-only for now;
   see [launchd-setup.md](launchd-setup.md).
-- **Save to Notion from chat** runs your user-level `/notion-import` Claude Code skill; without
-  it installed, the local markdown copy is still saved.
+- **Save to Notion from chat** needs `NOTION_API_KEY` and `NOTION_DATABASE_ID`, and the
+  integration connected to that database; without them, the local markdown copy is still saved.
 - Windows is not supported.
 
 ## Trying an unreleased build

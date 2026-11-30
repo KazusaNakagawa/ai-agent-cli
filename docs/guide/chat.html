@@ -71,8 +71,8 @@
 </table></div>
 <p>Notion への追記と同時に、ローカルの <code>briefing_YYYY-MM-DD.md</code> にも質問と回答が追記されます（<span class="ui">ローカル md にも追記済</span> と表示されます）。</p>
 <div class="callout">
-  <span class="callout__title">Notion への追記は Claude Code のスキルで行います。</span>
-  追記先は、タイトルが <code>マーケットブリーフィング — YYYY-MM-DD</code> のページです。ページが実際に更新されたときだけ「追記済」になります。追記は、ユーザーの <code>/notion-import</code> スキル（<code>~/.claude/skills/notion-import/</code>）の手順で行います。スキルがない環境では、ローカルの Markdown への追記だけが行われます。このとき Claude が使えるのは、使い捨ての作業フォルダー内のファイル読み書きと、Notion の検索・ページ作成・ページ更新だけです。Claude Code の設定は読み込まないので、設定で許可していても、ほかのコネクタやほかの場所には届きません。スキルが作る Markdown は、これまでどおり <code>output/</code> に置かれます。
+  <span class="callout__title">Notion への追記に必要なのは認証情報だけです。</span>
+  <code>NOTION_API_KEY</code> と <code>NOTION_DATABASE_ID</code> を設定し、そのデータベースにインテグレーションを接続してください。追記先は、そのデータベースにある、タイトルが <code>マーケットブリーフィング — YYYY-MM-DD</code> のページです。ページは作成しないので、その日のブリーフィングを投稿する前は、ローカルの Markdown への追記だけになります。アプリが Notion API を直接呼ぶので、Claude Code のスキルやコネクタは使いません。
 </div>
 
 <h2 id="cli">ターミナルで質問する</h2>
