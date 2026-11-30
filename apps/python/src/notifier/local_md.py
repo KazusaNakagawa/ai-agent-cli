@@ -89,9 +89,8 @@ def save_briefing_document(
             f"retention_days must be >= 1 (got {retention_days})"
         )
 
-    output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"briefing_{doc.date.strftime('%Y-%m-%d')}.json"
-    path.write_text(doc.model_dump_json(indent=2), encoding="utf-8")
+    write_private_text(path, doc.model_dump_json(indent=2))
     logger.info("briefing IR written: %s", path)
 
     if rotation_enabled:
@@ -101,9 +100,8 @@ def save_briefing_document(
 
 def write_md_file(output_dir: Path, filename: str, text: str) -> Path:
     """Write text to output_dir/filename, creating the directory if needed."""
-    output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / filename
-    path.write_text(text, encoding="utf-8")
+    write_private_text(path, text)
     logger.info("MD written: %s (%d chars)", path, len(text))
     return path
 
@@ -126,8 +124,7 @@ def _prune_old(
 
 def save_slides(deck: str, output_dir: Path, day: date) -> Path:
     """Write the Marp deck as ``briefing_YYYY-MM-DD.slides.md`` (#518)."""
-    output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"briefing_{day.strftime('%Y-%m-%d')}.slides.md"
-    path.write_text(deck, encoding="utf-8")
+    write_private_text(path, deck)
     logger.info("slide deck written: %s", path)
     return path

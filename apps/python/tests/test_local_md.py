@@ -1,8 +1,16 @@
+import os
+import stat
 from datetime import date
 
 import pytest
 
-from src.notifier.local_md import save_briefing_document, save_briefing_md, write_md_file
+from src.generator.briefscript_schema import BriefingDocument
+from src.notifier.local_md import (
+    save_briefing_document,
+    save_briefing_md,
+    save_slides,
+    write_md_file,
+)
 
 
 class TestSaveBriefingMd:
@@ -203,3 +211,51 @@ class TestSaveBriefingDocument:
     def test_invalid_retention_rejected(self, tmp_path):
         with pytest.raises(ValueError):
             save_briefing_document(self._doc(date(2026, 10, 24)), tmp_path, retention_days=0)
+
+
+class TestReportPermissions:
+    """Every writer in local_md leaves owner-only files and directories (#668)."""
+
+    @pytest.fixture(autouse=True)
+    def _default_umask(self):
+        previous = os.umask(0o022)
+        yield
+        os.umask(previous)
+
+    @staticmethod
+    def _mode(path):
+        return stat.S_IMODE(path.stat().st_mode)
+
+    @pytest.mark.parametrize(
+        "write",
+        [
+            lambda out: write_md_file(out, "weekly.md", "body"),
+            lambda out: save_slides("deck", out, date(2026, 5, 19)),
+            lambda out: save_briefing_document(
+                BriefingDocument(date=date(2026, 5, 19)), out, retention_days=7
+            ),
+        ],
+        ids=["write_md_file", "save_slides", "save_briefing_document"],
+    )
+    def test_file_and_every_created_directory_are_owner_only(self, tmp_path, write):
+        """Verifies: the file is 0600 and each directory the call creates is 0700.
+        Why: reports hold personal data; the umask must not decide who reads them.
+        """
+        parent = tmp_path / "output"
+        path = write(parent / "reports")
+
+        assert self._mode(path) == 0o600
+        assert self._mode(path.parent) == 0o700
+        assert self._mode(parent) == 0o700
+
+    def test_tightens_an_existing_loose_report(self, tmp_path):
+        """Verifies: overwriting a 0644 report leaves it 0600.
+        Why: files written before this fix must not stay readable after a rerun.
+        """
+        path = tmp_path / "weekly.md"
+        path.write_text("old", encoding="utf-8")
+        path.chmod(0o644)
+
+        write_md_file(tmp_path, "weekly.md", "new")
+
+        assert self._mode(path) == 0o600
