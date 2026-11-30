@@ -35,6 +35,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src import claude_rates, credentials, journal_store, state as state_mod, weekly_recap_state
+from src.workflow import lock as workflow_lock
 from web import auth
 from web.app import app
 
@@ -134,6 +135,12 @@ def isolated_weekly_recap_state(monkeypatch, tmp_path):
     ``~/.ai-agent/weekly_recap.json`` and suppress their next real recap.
     """
     monkeypatch.setattr(weekly_recap_state, "STATE_FILE", tmp_path / "weekly_recap.json")
+
+
+@pytest.fixture(autouse=True)
+def isolated_workflow_locks(monkeypatch, tmp_path):
+    """Keep run locks out of the real output/, where a live run may hold one."""
+    monkeypatch.setattr(workflow_lock, "LOCK_DIR", tmp_path / "locks")
 
 
 @pytest.fixture

@@ -329,11 +329,8 @@ def lambda_handler(event=None, context=None, *, dry_run: bool = False, force: bo
         return {"statusCode": 200, "body": "dry-run"}
 
     if record.status == "skipped":
-        logger.info(
-            "Briefing already generated today (%s) — skipping. Pass --force to override.",
-            record.skip_reason,
-        )
-        return {"statusCode": 200, "body": "skipped (already generated today)"}
+        logger.info("Briefing skipped: %s", record.skip_reason)
+        return {"statusCode": 200, "body": f"skipped ({record.skip_reason})"}
 
     logger.info("=== done ===")
     return {"statusCode": 200, "body": "Briefing sent.", "md_written": record.results["persist"]}

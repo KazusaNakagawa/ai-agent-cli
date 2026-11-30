@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from src.logger import get_logger
+from src.workflow.lock import run_lock
 from src.workflow.model import RunRecord, Step, StepContext, StepRecord, Workflow
 
 logger = get_logger(__name__)
@@ -111,6 +112,21 @@ def _run_steps(
         logger.debug("step done: %s.%s (%dms)", workflow_id, step.id, elapsed)
 
 
+def _skip(record: RunRecord, reason: str) -> RunRecord:
+    record.status = "skipped"
+    record.skip_reason = reason
+    record.finished_at = _now_iso()
+    logger.info("workflow skipped: %s — %s", record.workflow_id, reason)
+    return record
+
+
+def _finish(record: RunRecord, status: str) -> RunRecord:
+    record.status = status
+    record.finished_at = _now_iso()
+    logger.info("workflow %s: %s (run_id=%s)", status, record.workflow_id, record.run_id)
+    return record
+
+
 def run_workflow(
     wf: Workflow,
     inputs: dict[str, Any] | None = None,
@@ -125,10 +141,13 @@ def run_workflow(
     guard means a run that turns out to have nothing to do still validates its
     configuration.
 
-    ``force`` bypasses ``wf.guard``. ``dry_run`` runs the preamble and skips
-    every other step, so credentials and config can be validated without
-    delivering anything; it bypasses the guard for the same reason ``force``
-    does — there is no real work for the guard to protect.
+    Only one run of a workflow proceeds at a time: while another holds its
+    lock, the run is recorded as skipped.
+
+    ``force`` bypasses ``wf.guard``, not the lock. ``dry_run`` runs the preamble
+    and skips every other step, so credentials and config can be validated
+    without delivering anything; it takes neither the lock nor the guard — there
+    is no real work for them to protect.
 
     A step that raises and is not ``best_effort`` propagates its original
     exception — callers such as ``src.handler`` depend on the exception type
@@ -160,22 +179,18 @@ def run_workflow(
 
     _run_steps(preamble, ctx, record, workflow_id=wf.id)
 
-    # A dry run does no real work, so the guard — which exists to stop real
-    # work from being repeated — has nothing to protect against. Consulting it
-    # would make `--dry-run` answer "skipped" on any day the workflow already
-    # ran, which is not what someone validating their config is asking.
-    if wf.guard is not None and not force and not dry_run:
-        reason = wf.guard(ctx)
-        if reason:
-            record.status = "skipped"
-            record.skip_reason = reason
-            record.finished_at = _now_iso()
-            logger.info("workflow skipped: %s — %s", wf.id, reason)
-            return record
+    if dry_run:
+        _run_steps(main, ctx, record, workflow_id=wf.id, skip_all=True)
+        return _finish(record, "dry_run")
 
-    _run_steps(main, ctx, record, workflow_id=wf.id, skip_all=dry_run)
-
-    record.status = "dry_run" if dry_run else "done"
-    record.finished_at = _now_iso()
-    logger.info("workflow %s: %s (run_id=%s)", record.status, wf.id, record.run_id)
-    return record
+    # Held across the guard and the steps: the guard looks for an artifact that
+    # a later step writes, so an overlapping run would otherwise pass it too.
+    with run_lock(wf.id) as acquired:
+        if not acquired:
+            return _skip(record, f"another run of {wf.id} is already in progress")
+        if wf.guard is not None and not force:
+            reason = wf.guard(ctx)
+            if reason:
+                return _skip(record, reason)
+        _run_steps(main, ctx, record, workflow_id=wf.id)
+        return _finish(record, "done")
