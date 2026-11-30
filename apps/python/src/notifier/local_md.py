@@ -11,6 +11,27 @@ logger = get_logger(__name__)
 _BRIEFING_FILE_RE = re.compile(r"^briefing_(\d{4}-\d{2}-\d{2})\.md$")
 _DOCUMENT_FILE_RE = re.compile(r"^briefing_(\d{4}-\d{2}-\d{2})\.json$")
 
+# Q&A entries the chat appends to the day's briefing file. The batch has to
+# tell them apart from the briefing itself (#659).
+CHAT_ENTRY_HEADING = "## 追記: QA チャット"
+_CHAT_ENTRY_RE = re.compile(
+    rf"^{re.escape(CHAT_ENTRY_HEADING)} \(\d{{4}}-\d{{2}}-\d{{2}}\)$", re.MULTILINE
+)
+_ENTRY_SEPARATOR = "---"
+
+
+def split_chat_entries(text: str) -> tuple[str, str]:
+    """Split a briefing file into ``(briefing, chat_entries)``.
+
+    The chat only ever appends, so everything from the first entry heading on
+    belongs to the entries. ``briefing`` is empty for a chat-only file.
+    """
+    match = _CHAT_ENTRY_RE.search(text)
+    if match is None:
+        return text, ""
+    briefing = text[:match.start()].rstrip().removesuffix(_ENTRY_SEPARATOR).rstrip()
+    return briefing, text[match.start():]
+
 
 def save_briefing_md(
     text: str,
@@ -21,6 +42,8 @@ def save_briefing_md(
     rotation_enabled: bool = True,
 ) -> Path:
     """Write the briefing body as briefing_YYYY-MM-DD.md.
+
+    Chat entries already in that file are kept after the new body.
 
     When rotation_enabled=True, keep the newest retention_days files matching the
     same pattern in output_dir and delete the rest.
@@ -33,6 +56,13 @@ def save_briefing_md(
 
     today = today or date.today()
     path = output_dir / f"briefing_{today.strftime('%Y-%m-%d')}.md"
+    try:
+        _, entries = split_chat_entries(path.read_text(encoding="utf-8", errors="replace"))
+    except FileNotFoundError:
+        entries = ""
+    if entries:
+        briefing, _ = split_chat_entries(text)
+        text = f"{briefing.rstrip()}\n\n{_ENTRY_SEPARATOR}\n\n{entries}"
     write_private_text(path, text)
     logger.info("local MD written: %s (%d chars)", path, len(text))
 
