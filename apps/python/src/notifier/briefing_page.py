@@ -1,34 +1,36 @@
-"""Append a chat answer to the dated market briefing page in Notion (#655)."""
-import threading
+"""Append a chat answer to the dated market briefing page in Notion (#655).
 
+Pages are never created here: the daily batch always creates its own, so a page
+made from chat would leave two with the same title.
+"""
 from notion_client import Client
 
 from src.logger import get_logger
 from src.notifier.markdown import markdown_to_notion_blocks
-from src.notifier.notion import _append_blocks, _create_page, _extract_page_title, _paginate
+from src.notifier.notion import _extract_page_title, _paginate
 
 logger = get_logger(__name__)
 
-_TAGS = ["agent"]
+# The Notion API accepts at most 100 blocks per request.
+_BATCH = 100
 _DIVIDER = {"object": "block", "type": "divider", "divider": {}}
-
-# Notion's search index lags behind writes, so remember the pages already used:
-# without this, two saves in a row would create the day's page twice. The lock
-# keeps concurrent saves from doing the same.
-_page_ids: dict[tuple[str, str], tuple[str, str]] = {}
-_lock = threading.Lock()
 
 
 class NotionAppendError(Exception):
     """The answer did not reach Notion; the message is safe to show the user."""
 
 
-def _find_page(notion: Client, database_id: str, title: str) -> tuple[str, str] | None:
-    """Return ``(page_id, url)`` of the live page titled ``title``, or None.
+class NotionPageNotFound(NotionAppendError):
+    """There is no briefing page for the date."""
 
-    Search errors propagate: treating them as "not found" would create a
-    duplicate page.
-    """
+
+def _reason(exc: Exception) -> str:
+    code = getattr(exc, "code", None)
+    return f" ({getattr(code, 'value', code)})" if code else ""
+
+
+def _find_page(notion: Client, database_id: str, title: str) -> dict | None:
+    """Return the live page titled ``title`` in the database, or None."""
     results = _paginate(notion.search, {
         "query": title,
         "filter": {"value": "page", "property": "object"},
@@ -40,61 +42,42 @@ def _find_page(notion: Client, database_id: str, title: str) -> tuple[str, str] 
         if page.get("archived") or page.get("in_trash") or parent_id != wanted:
             continue
         if _extract_page_title(page) == title:
-            return page["id"], page.get("url", "")
+            return page
     return None
 
 
-def _append_to_existing(notion: Client, page: tuple[str, str], blocks: list[dict]) -> str:
-    page_id, url = page
-    if not _append_blocks(notion, page_id, [_DIVIDER, *blocks]):
-        raise NotionAppendError("Notion did not accept the content. Check the server logs.")
-    return url
-
-
 def append_to_briefing_page(markdown: str, date_str: str, api_key: str, database_id: str) -> str:
-    """Append ``markdown`` to the briefing page for ``date_str``, creating it if missing.
+    """Append ``markdown`` to the briefing page for ``date_str`` and return its URL.
 
-    Returns the page URL. Raises ``NotionAppendError`` when nothing, or only
-    part of the content, was written.
+    Raises ``NotionPageNotFound`` when there is no such page, and
+    ``NotionAppendError`` when Notion fails. Nothing is retried: a request that
+    failed may have been applied, and sending it again would duplicate content.
     """
     title = f"マーケットブリーフィング — {date_str}"
-    key = (database_id, title)
-    blocks = markdown_to_notion_blocks(markdown)
     notion = Client(auth=api_key)
-
-    with _lock:
-        remembered = _page_ids.get(key)
-        if remembered:
-            try:
-                return _append_to_existing(notion, remembered, blocks)
-            except NotionAppendError:
-                # Deleted or archived since: look it up again.
-                del _page_ids[key]
-
-        try:
-            found = _find_page(notion, database_id, title)
-        except Exception as exc:
-            logger.exception("Notion search failed (database_id=%s)", database_id)
-            code = getattr(exc, "code", None)
-            reason = f" ({getattr(code, 'value', code)})" if code else ""
-            raise NotionAppendError(
-                f"Could not search Notion{reason}. Check the integration key."
-            ) from exc
-
-        if found:
-            url = _append_to_existing(notion, found, blocks)
-            _page_ids[key] = found
-            return url
-
-        # A database without a Tags property rejects the tag, so retry bare.
-        page = _create_page(notion, database_id, title, blocks, _TAGS, strict=True) or _create_page(
-            notion, database_id, title, blocks, strict=True
+    try:
+        page = _find_page(notion, database_id, title)
+    except Exception as exc:
+        logger.exception("Notion search failed (database_id=%s)", database_id)
+        raise NotionAppendError(
+            f"Could not search Notion{_reason(exc)}. Check the integration key."
+        ) from exc
+    if page is None:
+        raise NotionPageNotFound(
+            f"There is no briefing page for {date_str} yet. Run the briefing, and check that "
+            "the integration is connected to the database."
         )
-        if not page:
-            raise NotionAppendError(
-                "Could not create the briefing page. Check NOTION_DATABASE_ID and that "
-                "the integration is connected to that database."
+
+    blocks = [_DIVIDER, *markdown_to_notion_blocks(markdown)]
+    for start in range(0, len(blocks), _BATCH):
+        try:
+            notion.blocks.children.append(block_id=page["id"], children=blocks[start:start + _BATCH])
+        except Exception as exc:
+            logger.exception("failed to append Notion blocks (page_id=%s, index=%d)", page["id"], start)
+            outcome = (
+                "Only part of the answer was added; check the page before trying again."
+                if start
+                else "Notion did not accept the content."
             )
-        url = page.get("url", "")
-        _page_ids[key] = (page["id"], url)
-        return url
+            raise NotionAppendError(f"{outcome}{_reason(exc)}") from exc
+    return page.get("url", "")

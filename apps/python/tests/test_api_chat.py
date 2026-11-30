@@ -1167,3 +1167,18 @@ async def test_chat_notion_import_rejects_invalid_input(authed_client, override)
 async def test_chat_notion_import_requires_bearer(async_client):
     response = await async_client.post("/api/chat/notion-import", json=_BODY)
     assert response.status_code == 401
+
+
+async def test_chat_notion_import_404_when_the_briefing_page_is_missing(
+    authed_client, isolated_keyring, clear_credential_env, local_briefing_dir, fake_append
+):
+    from src.notifier.briefing_page import NotionPageNotFound
+
+    _seed_notion_creds()
+    fake_append.error = NotionPageNotFound("There is no briefing page for 2026-05-30 yet.")
+
+    response = await authed_client.post("/api/chat/notion-import", json=_BODY)
+
+    assert response.status_code == 404
+    detail = response.json()["detail"]
+    assert "no briefing page" in detail and "saved locally" in detail

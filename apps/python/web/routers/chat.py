@@ -71,7 +71,11 @@ from src.local_llm.config import load_config as load_local_llm_config
 from src.local_llm.obsidian_index import retrieve_obsidian_context
 from src.local_llm.retriever import build_context_text
 from src.logger import get_logger
-from src.notifier.briefing_page import NotionAppendError, append_to_briefing_page
+from src.notifier.briefing_page import (
+    NotionAppendError,
+    NotionPageNotFound,
+    append_to_briefing_page,
+)
 from src.usage_logger import log_usage
 from web.auth import require_bearer
 
@@ -712,6 +716,7 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
 
     Status map (the status reflects the *Notion* outcome only):
       400 — NOTION_API_KEY / NOTION_DATABASE_ID not configured
+      404 — no briefing page for the date (the chat never creates one)
       502 — Notion could not be searched or written
 
     The local markdown append runs first and unconditionally, so every save
@@ -756,7 +761,7 @@ def post_chat_notion_import(body: ChatNotionImportBody) -> ChatNotionImportRespo
         )
     except NotionAppendError as exc:
         raise HTTPException(
-            status_code=502,
+            status_code=404 if isinstance(exc, NotionPageNotFound) else 502,
             detail=_with_local_note(str(exc), local_path, local_error),
         ) from None
 
