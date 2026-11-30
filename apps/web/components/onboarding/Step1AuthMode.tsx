@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { TimeZoneSelect } from "@/components/TimeZoneSelect"
+import { saveTimeZone } from "@/lib/timezone"
 import { AuthMode, WizardData } from "./Wizard"
 import { WizardShell } from "./wizard-shell"
 
@@ -47,6 +49,7 @@ export function Step1AuthMode({ data, setData, onNext, step, onBusyChange }: Pro
         setError(`Failed to set auth mode (HTTP ${res.status})`)
         return
       }
+      await saveTimeZone(data.timezone)
       onNext()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error")
@@ -95,6 +98,10 @@ export function Step1AuthMode({ data, setData, onNext, step, onBusyChange }: Pro
           first if you have not authenticated yet.
         </p>
       )}
+      <TimeZoneSelect
+        value={data.timezone}
+        onChange={(timezone) => setData((prev) => ({ ...prev, timezone }))}
+      />
     </WizardShell>
   )
 }

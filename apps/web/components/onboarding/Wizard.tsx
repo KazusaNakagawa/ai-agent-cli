@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { BriefingConfig } from "@/lib/config-types"
+import { browserTimeZone, fetchTimeZone, saveTimeZone } from "@/lib/timezone"
 import { Step1AuthMode } from "./Step1AuthMode"
 import { Step2Portfolio } from "./Step2Portfolio"
 import { Step3Notifications } from "./Step3Notifications"
@@ -15,12 +16,15 @@ export type WizardData = {
   authMode: AuthMode
   tickers: string[]
   themes: string[]
+  // "" follows the server's clock.
+  timezone: string
 }
 
 const INITIAL: WizardData = {
   authMode: "cli",
   tickers: [],
   themes: [],
+  timezone: "",
 }
 
 type Step = 1 | 2 | 3 | 4
@@ -33,7 +37,12 @@ type Props = {
   rerun?: boolean
 }
 
-type Original = { authMode: AuthMode; config: BriefingConfig | null }
+type Original = {
+  authMode: AuthMode
+  config: BriefingConfig | null
+  // undefined when it could not be read, so Cancel leaves it alone.
+  timezone: string | null | undefined
+}
 
 async function loadOriginal(): Promise<Original> {
   const [modeRes, configRes] = await Promise.all([fetch("/api/auth/mode"), fetch("/api/config")])
@@ -45,7 +54,11 @@ async function loadOriginal(): Promise<Original> {
   }
   const mode = (await modeRes.json()) as { auth_mode: AuthMode }
   const config = configRes.ok ? ((await configRes.json()) as BriefingConfig) : null
-  return { authMode: mode.auth_mode, config }
+  const timezone = await fetchTimeZone().then(
+    (s) => s.timezone,
+    () => undefined,
+  )
+  return { authMode: mode.auth_mode, config, timezone }
 }
 
 export function Wizard({ rerun = false }: Props) {
@@ -65,6 +78,11 @@ export function Wizard({ rerun = false }: Props) {
   // that request, so "Skip setup" waits.
   const [stepBusy, setStepBusy] = useState(false)
 
+  // After mount: the server renders with its own zone, not the browser's.
+  useEffect(() => {
+    if (!rerun) setData((prev) => ({ ...prev, timezone: browserTimeZone() }))
+  }, [rerun])
+
   useEffect(() => {
     if (!rerun) return
     let active = true
@@ -76,6 +94,7 @@ export function Wizard({ rerun = false }: Props) {
           authMode: o.authMode,
           tickers: o.config?.portfolio.tickers ?? [],
           themes: o.config?.portfolio.themes ?? [],
+          timezone: o.timezone ?? browserTimeZone(),
         })
       },
       (e: unknown) => {
@@ -94,6 +113,7 @@ export function Wizard({ rerun = false }: Props) {
       if (original && reached >= 2) {
         const res = await putJson("/api/auth/mode", { auth_mode: original.authMode })
         if (!res.ok) throw new Error(`Restoring auth mode failed (HTTP ${res.status})`)
+        if (original.timezone !== undefined) await saveTimeZone(original.timezone)
       }
       // A config created from scratch (no file before) has no API to delete
       // it, so it stays; there was nothing to lose.
@@ -137,7 +157,7 @@ export function Wizard({ rerun = false }: Props) {
     <div className="w-full max-w-xl space-y-2" data-testid="wizard">
       {rerun && (
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-          <span>Re-running setup. Cancel restores the auth mode and portfolio saved before.</span>
+          <span>Re-running setup. Cancel restores the auth mode, time zone and portfolio saved before.</span>
           <Button
             variant="ghost"
             size="sm"

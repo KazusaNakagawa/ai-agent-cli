@@ -10,9 +10,10 @@
 """
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from src import app_timezone
 from src import state as state_mod
 from web.auth import require_bearer
 
@@ -24,6 +25,9 @@ class StateResponse(BaseModel):
     auth_mode: Literal["cli", "api"]
     migrated_from_env: bool
     version: int
+    timezone: str | None
+    # Whether the server's own clock is UTC, ignoring ``timezone``.
+    system_utc: bool
 
 
 class StatePatchBody(BaseModel):
@@ -34,6 +38,8 @@ class StatePatchBody(BaseModel):
     onboarded: bool | None = None
     auth_mode: Literal["cli", "api"] | None = None
     migrated_from_env: bool | None = None
+    # Unlike the others, an explicit null is written: it resets to "never chosen".
+    timezone: str | None = None
 
 
 def _to_response(s: state_mod.State) -> StateResponse:
@@ -42,6 +48,8 @@ def _to_response(s: state_mod.State) -> StateResponse:
         auth_mode=s.auth_mode,
         migrated_from_env=s.migrated_from_env,
         version=s.version,
+        timezone=s.timezone,
+        system_utc=app_timezone.SYSTEM_IS_UTC,
     )
 
 
@@ -59,5 +67,12 @@ def put_state(body: StatePatchBody) -> StateResponse:
         current.auth_mode = body.auth_mode
     if body.migrated_from_env is not None:
         current.migrated_from_env = body.migrated_from_env
+    zone_given = "timezone" in body.model_fields_set
+    if zone_given:
+        if body.timezone and not app_timezone.is_valid(body.timezone):
+            raise HTTPException(status_code=422, detail=f"Unknown time zone: {body.timezone}")
+        current.timezone = body.timezone
     state_mod.write_state(current)
+    if zone_given:
+        app_timezone.apply(current.timezone)
     return _to_response(current)

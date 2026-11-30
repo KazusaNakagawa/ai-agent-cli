@@ -26,6 +26,8 @@ class State:
     auth_mode: Literal["cli", "api"] = "cli"
     migrated_from_env: bool = False
     version: int = 1
+    # None: never chosen. "": follow the system. Otherwise an IANA name.
+    timezone: str | None = None
 
 
 def read_state() -> State:
@@ -43,6 +45,7 @@ def read_state() -> State:
         auth_mode=auth_mode,
         migrated_from_env=raw.get("migrated_from_env", False),
         version=raw.get("version", 1),
+        timezone=raw.get("timezone"),
     )
 
 
