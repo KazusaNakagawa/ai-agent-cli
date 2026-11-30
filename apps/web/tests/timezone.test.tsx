@@ -80,3 +80,79 @@ describe("time zone", () => {
     await waitFor(() => expect(puts()).toEqual([{ timezone: "Europe/Paris" }]))
   })
 })
+
+describe("re-running setup (#657 review)", () => {
+  const fetchMock = vi.fn()
+  const assignMock = vi.fn()
+  let stateReply: () => Response
+  let statePutReply: () => Response
+
+  const putBodies = (url: string) =>
+    fetchMock.mock.calls
+      .filter(([u, init]) => u === url && init?.method === "PUT")
+      .map(([, init]) => JSON.parse(init.body as string))
+
+  beforeEach(() => {
+    stateReply = () => Response.json({ timezone: null, system_utc: false })
+    statePutReply = () => Response.json({})
+    fetchMock.mockReset()
+    assignMock.mockReset()
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/state") return init?.method === "PUT" ? statePutReply() : stateReply()
+      if (url === "/api/auth/mode" && !init?.method) return Response.json({ auth_mode: "api" })
+      if (url === "/api/config" && !init?.method) return new Response(null, { status: 404 })
+      return Response.json({})
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    vi.stubGlobal("location", { ...window.location, assign: assignMock })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const openRerun = async () => {
+    const user = userEvent.setup()
+    render(<Wizard rerun />)
+    await screen.findByRole("option", { name: "Europe/Paris" })
+    return user
+  }
+
+  it.each([
+    ["unset", () => Response.json({ timezone: null, system_utc: false })],
+    ["unreadable", () => new Response(null, { status: 500 })],
+  ])("keeps an %s zone when the select is not touched", async (_name, reply) => {
+    stateReply = reply
+    const user = await openRerun()
+
+    await user.click(screen.getByTestId("wizard-primary"))
+    await screen.findByTestId("tickers-input")
+
+    expect(putBodies("/api/state")).toEqual([])
+  })
+
+  it("saves a zone the user picks", async () => {
+    const user = await openRerun()
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Time zone" }), "Europe/Paris")
+    await user.click(screen.getByTestId("wizard-primary"))
+    await screen.findByTestId("tickers-input")
+
+    expect(putBodies("/api/state")).toEqual([{ timezone: "Europe/Paris" }])
+  })
+
+  it("restores the auth mode on Cancel after saving the zone failed", async () => {
+    statePutReply = () => new Response(null, { status: 500 })
+    const user = await openRerun()
+    await user.click(screen.getByRole("radio", { name: /Claude Pro/ }))
+    await user.selectOptions(screen.getByRole("combobox", { name: "Time zone" }), "Europe/Paris")
+    await user.click(screen.getByTestId("wizard-primary"))
+    await screen.findByText(/PUT \/api\/state failed/)
+
+    statePutReply = () => Response.json({})
+    await user.click(screen.getByTestId("wizard-cancel-rerun"))
+
+    await waitFor(() => expect(assignMock).toHaveBeenCalledWith("/portfolio"))
+    expect(putBodies("/api/auth/mode")).toEqual([{ auth_mode: "cli" }, { auth_mode: "api" }])
+    expect(putBodies("/api/state").at(-1)).toEqual({ timezone: null })
+  })
+})

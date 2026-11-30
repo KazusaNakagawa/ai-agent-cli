@@ -18,6 +18,9 @@ export type WizardData = {
   themes: string[]
   // "" follows the server's clock.
   timezone: string
+  // Whether the select was used. A re-run saves the zone only then, so an unset
+  // or unreadable one is not replaced by the prefilled browser zone.
+  timezonePicked: boolean
 }
 
 const INITIAL: WizardData = {
@@ -25,6 +28,7 @@ const INITIAL: WizardData = {
   tickers: [],
   themes: [],
   timezone: "",
+  timezonePicked: false,
 }
 
 type Step = 1 | 2 | 3 | 4
@@ -67,6 +71,9 @@ export function Wizard({ rerun = false }: Props) {
   // Step 2 saved the config once we got to 3.
   const [reached, setReached] = useState<Step>(1)
   const [data, setData] = useState<WizardData>(INITIAL)
+  // Step 1 may fail half way (auth mode saved, time zone not), so Cancel
+  // restores once a save was tried, not only once Step 2 was reached.
+  const [step1Tried, setStep1Tried] = useState(false)
   const [original, setOriginal] = useState<Original | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
@@ -95,6 +102,7 @@ export function Wizard({ rerun = false }: Props) {
           tickers: o.config?.portfolio.tickers ?? [],
           themes: o.config?.portfolio.themes ?? [],
           timezone: o.timezone ?? browserTimeZone(),
+          timezonePicked: false,
         })
       },
       (e: unknown) => {
@@ -110,7 +118,7 @@ export function Wizard({ rerun = false }: Props) {
     setCancelling(true)
     setCancelError(null)
     try {
-      if (original && reached >= 2) {
+      if (original && step1Tried) {
         const res = await putJson("/api/auth/mode", { auth_mode: original.authMode })
         if (!res.ok) throw new Error(`Restoring auth mode failed (HTTP ${res.status})`)
         if (original.timezone !== undefined) await saveTimeZone(original.timezone)
@@ -238,7 +246,9 @@ export function Wizard({ rerun = false }: Props) {
         // be submitted underneath it, and "Continue setup" brings back what
         // was typed.
         <div hidden={confirmSkip}>
-          {step === 1 && <Step1AuthMode {...props} />}
+          {step === 1 && (
+            <Step1AuthMode {...props} rerun={rerun} onSaveStart={() => setStep1Tried(true)} />
+          )}
           {step === 2 && <Step2Portfolio {...props} existing={original?.config ?? null} />}
           {step === 3 && <Step3Notifications {...props} />}
           {step === 4 && <Step4TestRun {...props} />}
