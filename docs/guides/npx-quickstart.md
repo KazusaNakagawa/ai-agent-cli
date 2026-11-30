@@ -92,8 +92,8 @@ in `~/.brief-lens/.env` (same variable names as [`.env.example`](../../.env.exam
 read when the keychain has no entry.
 
 On a machine without a keychain backend (for example inside the [Docker container](docker.md)),
-saving from the Web UI fails with a message saying so. Put the values in
-`~/.brief-lens/.env` instead and restart `brief-lens`.
+the Web UI saves values as plain text to `~/.brief-lens/.env` (mode 0600) and says so; they
+apply without a restart. Values may use letters, digits and `. _ : / + = -`.
 
 ## Running next to a repository checkout
 

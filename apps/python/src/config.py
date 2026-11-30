@@ -306,6 +306,24 @@ def get_journal_chat_trusted_write_dirs() -> list[str]:
 
 _CONFIG_CACHE: BriefingConfig | None = None
 
+_CREDENTIAL_FIELDS = {
+    "discord_token": "DISCORD_TOKEN",
+    "discord_channel_id": "CHANNEL_ID",
+    "notion_api_key": "NOTION_API_KEY",
+    "notion_database_id": "NOTION_DATABASE_ID",
+}
+
+
+def refresh_credentials() -> None:
+    """Re-read credentials into an already loaded ``CONFIG``.
+
+    In place, because modules such as ``src.handler`` hold on to the object.
+    """
+    if _CONFIG_CACHE is None:
+        return
+    for attr, name in _CREDENTIAL_FIELDS.items():
+        setattr(_CONFIG_CACHE, attr, get_credential(name) or "")
+
 
 def __getattr__(name: str) -> BriefingConfig:
     """Lazy-evaluate ``CONFIG`` on first attribute access (PEP 562).

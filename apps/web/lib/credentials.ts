@@ -14,6 +14,16 @@ export async function fetchCredentialSources(): Promise<Record<string, Credentia
   return (await res.json()) as Record<string, CredentialSource>
 }
 
+// Where a saved value goes. "file" means this machine has no OS keychain and
+// the value is written as plain text to `path`.
+export type CredentialStorage = { backend: "keychain" | "file"; path: string | null }
+
+export async function fetchCredentialStorage(): Promise<CredentialStorage> {
+  const res = await fetch("/api/credentials/storage", { cache: "no-store" })
+  if (!res.ok) throw new Error(`GET /api/credentials/storage HTTP ${res.status}`)
+  return (await res.json()) as CredentialStorage
+}
+
 // The backend explains a failed write in `detail` (e.g. no keychain backend).
 export async function credentialError(res: Response, action: string): Promise<string> {
   const body = (await res.json().catch(() => null)) as { detail?: unknown } | null

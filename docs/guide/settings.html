@@ -74,7 +74,7 @@
     <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Anthropic の API キー</td><td>Auth を API モードにする</td></tr>
   </tbody>
 </table></div>
-<p>キーチェーンに値がないときは、データの保存場所の <code>.env</code> にある同名の変数が使われます。キーチェーンが使えない環境（Docker コンテナなど）では保存がエラーになるので、<code>.env</code> に値を書いてアプリを再起動してください。</p>
+<p>キーチェーンに値がないときは、データの保存場所の <code>.env</code> にある同名の変数が使われます。キーチェーンがない環境（Docker コンテナなど）では、画面で保存した値はデータの保存場所の <code>.env</code> に<strong>平文</strong>で書き込まれ（所有者だけが読める 0600）、再起動なしで反映されます。この場合に保存できるのは、英数字と <code>. _ : / + = -</code> だけの値です。</p>
 
 <h2 id="auth">Auth</h2>
 <p>Claude の呼び出し方を切り替えます。</p>
