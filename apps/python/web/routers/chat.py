@@ -72,6 +72,7 @@ from src.local_llm.obsidian_index import retrieve_obsidian_context
 from src.local_llm.retriever import build_context_text
 from src.logger import get_logger
 from src.notifier.local_md import CHAT_ENTRY_HEADING
+from src.private_files import append_private_text
 from src.notifier.briefing_page import (
     NotionAppendError,
     NotionPageNotFound,
@@ -659,9 +660,7 @@ def _append_to_local_briefing(date: str, question: str, answer: str) -> Path:
     """
     target = BRIEFING_DIR / f"briefing_{date}.md"
     block = f"\n\n---\n\n{_briefing_block(date, question, answer)}"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as fh:
-        fh.write(block)
+    append_private_text(target, block)
     return target
 
 
