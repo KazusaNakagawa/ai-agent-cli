@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Config（設定画面） — brief-lens ガイド</title>
-<meta name="description" content="Config の 7 つのタブ（Usage・Appearance・Config file・Export data・Credentials・Auth・Setup）の使い方。">
+<meta name="description" content="Config の 8 つのタブ（Usage・Appearance・Region・Config file・Export data・Credentials・Auth・Setup）の使い方。">
 <script>
 (function () {
   var saved = null;
@@ -25,13 +25,14 @@
 <main id="content" class="content">
 
 <h1>Config（設定画面）</h1>
-<p class="lead">サイドバーの一番下にある <span class="ui">Config</span> を押すと、設定画面が開きます。左に 7 つのタブが並び、右上の <span class="ui">×</span> で閉じます。どのサービスを開いていても同じ設定画面です。</p>
+<p class="lead">サイドバーの一番下にある <span class="ui">Config</span> を押すと、設定画面が開きます。左に 8 つのタブが並び、右上の <span class="ui">×</span> で閉じます。どのサービスを開いていても同じ設定画面です。</p>
 
 <div class="table-wrap"><table>
   <thead><tr><th>タブ</th><th>できること</th></tr></thead>
   <tbody>
     <tr><td><a href="#usage"><span class="ui">Usage</span></a></td><td>brief-lens の実行ごとの利用量とコスト</td></tr>
     <tr><td><a href="#appearance"><span class="ui">Appearance</span></a></td><td>画面のテーマと背景</td></tr>
+    <tr><td><a href="#region"><span class="ui">Region</span></a></td><td>日付に使うタイムゾーン</td></tr>
     <tr><td><a href="#config-file"><span class="ui">Config file</span></a></td><td>設定ファイル <code>briefing.json</code> の書き出し・読み込み</td></tr>
     <tr><td><a href="#export"><span class="ui">Export data</span></a></td><td>生成物と添付ファイルを zip でダウンロード</td></tr>
     <tr><td><a href="#credentials"><span class="ui">Credentials</span></a></td><td>Discord・Notion・Anthropic の認証情報の登録</td></tr>
@@ -45,6 +46,10 @@
 
 <h2 id="appearance">Appearance</h2>
 <p><span class="ui">Theme</span> で <span class="ui">Light</span> と <span class="ui">Dark</span> を、背景で <span class="ui">Default</span> と <span class="ui">Soft</span> を選べます。設定はブラウザに保存されます。</p>
+
+<h2 id="region">Region</h2>
+<p>ブリーフィングの日付と Journal の日時に使うタイムゾーンを選びます。変更はすぐに反映されます。セットアップの最初の画面でも選べます。</p>
+<p><span class="ui">System (server clock)</span> はサーバーの時刻をそのまま使います。一度も選んでいない状態でサーバーが UTC の場合（Docker コンテナなど）は、Web UI を開いたときにブラウザのタイムゾーンを保存します。画面を開かずにコマンドラインだけで実行すると、UTC のままです。タイムゾーンを変えても、保存済みのファイル名や日時は書き換わりません。</p>
 
 <h2 id="config-file">Config file</h2>
 <p>設定ファイル <code>briefing.json</code> を丸ごと扱います。画面から編集できない項目（為替のバンド、使用するモデルなど）を変えたいときに使います。</p>

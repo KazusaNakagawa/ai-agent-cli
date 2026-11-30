@@ -2,6 +2,7 @@
 import {
   ChartLine,
   FileCog,
+  Globe,
   KeyRound,
   Mail,
   Package,
@@ -19,6 +20,7 @@ import { ResizeHandle } from "@/components/ResizeHandle"
 import { UsageDashboard } from "@/components/screens/UsageDashboard"
 import { AuthPanel } from "@/components/settings/AuthPanel"
 import { CredentialsPanel } from "@/components/settings/CredentialsPanel"
+import { RegionPanel } from "@/components/settings/RegionPanel"
 import { SetupPanel } from "@/components/settings/SetupPanel"
 import {
   Dialog,
@@ -39,6 +41,7 @@ type Section = {
 const SECTIONS: Section[] = [
   { key: "usage", label: "Usage", icon: ChartLine, render: () => <UsageDashboard /> },
   { key: "appearance", label: "Appearance", icon: Palette, render: () => <AppearancePanel /> },
+  { key: "region", label: "Region", icon: Globe, render: () => <RegionPanel /> },
   { key: "config-file", label: "Config file", icon: FileCog, render: () => <ConfigFilePanel /> },
   { key: "export", label: "Export data", icon: Package, render: () => <OutputExportPanel /> },
   { key: "credentials", label: "Credentials", icon: Mail, render: () => <CredentialsPanel /> },

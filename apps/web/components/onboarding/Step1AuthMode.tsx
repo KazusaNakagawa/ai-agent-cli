@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { TimeZoneSelect } from "@/components/TimeZoneSelect"
+import { saveTimeZone } from "@/lib/timezone"
 import { AuthMode, WizardData } from "./Wizard"
 import { WizardShell } from "./wizard-shell"
 
@@ -10,6 +12,8 @@ type Props = {
   onNext: () => void
   step: 1 | 2 | 3 | 4
   onBusyChange?: (busy: boolean) => void
+  rerun: boolean
+  onSaveStart: () => void
 }
 
 const OPTIONS: { value: AuthMode; label: string; hint: string }[] = [
@@ -25,7 +29,15 @@ const OPTIONS: { value: AuthMode; label: string; hint: string }[] = [
   },
 ]
 
-export function Step1AuthMode({ data, setData, onNext, step, onBusyChange }: Props) {
+export function Step1AuthMode({
+  data,
+  setData,
+  onNext,
+  step,
+  onBusyChange,
+  rerun,
+  onSaveStart,
+}: Props) {
   const [busy, setBusy] = useState(false)
 
   // Lets the wizard hold back "Skip setup" while this step is saving.
@@ -37,6 +49,7 @@ export function Step1AuthMode({ data, setData, onNext, step, onBusyChange }: Pro
   const submit = async () => {
     setBusy(true)
     setError(null)
+    onSaveStart()
     try {
       const res = await fetch("/api/auth/mode", {
         method: "PUT",
@@ -47,6 +60,7 @@ export function Step1AuthMode({ data, setData, onNext, step, onBusyChange }: Pro
         setError(`Failed to set auth mode (HTTP ${res.status})`)
         return
       }
+      if (!rerun || data.timezonePicked) await saveTimeZone(data.timezone)
       onNext()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error")
@@ -95,6 +109,10 @@ export function Step1AuthMode({ data, setData, onNext, step, onBusyChange }: Pro
           first if you have not authenticated yet.
         </p>
       )}
+      <TimeZoneSelect
+        value={data.timezone}
+        onChange={(timezone) => setData((prev) => ({ ...prev, timezone, timezonePicked: true }))}
+      />
     </WizardShell>
   )
 }

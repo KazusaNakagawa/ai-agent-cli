@@ -1,6 +1,7 @@
 """Tests for /api/state — full state read + partial update."""
 import pytest
 
+from src import app_timezone
 from src import state as state_mod
 
 
@@ -17,6 +18,8 @@ async def test_get_state_returns_defaults_when_file_missing(authed_client):
         "auth_mode": "cli",
         "migrated_from_env": False,
         "version": 1,
+        "timezone": None,
+        "system_utc": app_timezone.SYSTEM_IS_UTC,
     }
 
 
@@ -34,6 +37,8 @@ async def test_put_state_flips_onboarded_and_preserves_other_fields(authed_clien
         "auth_mode": "api",
         "migrated_from_env": False,
         "version": 1,
+        "timezone": None,
+        "system_utc": app_timezone.SYSTEM_IS_UTC,
     }
     persisted = state_mod.read_state()
     assert persisted.onboarded is True

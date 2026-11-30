@@ -9,6 +9,7 @@ describe("Wizard", () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }))
     vi.stubGlobal("fetch", fetchMock)
   })
   afterEach(() => {
@@ -148,6 +149,7 @@ describe("Wizard re-run mode", () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }))
     assignMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
     vi.stubGlobal("location", { ...window.location, assign: assignMock })
@@ -277,6 +279,7 @@ describe("Wizard skip setup (#544)", () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }))
     assignMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
     vi.stubGlobal("location", { ...window.location, assign: assignMock })
@@ -397,6 +400,7 @@ describe("Wizard skip setup (#544)", () => {
   it("can't be started during the Step 4 test run", async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(JSON.stringify({ auth_mode: "cli" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response("{}", { status: 200 })) // time zone
       .mockResolvedValueOnce(new Response("{}", { status: 200 }))
       .mockReturnValueOnce(new Promise<Response>(() => {}))
     const user = userEvent.setup()
