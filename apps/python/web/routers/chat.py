@@ -71,6 +71,7 @@ from src.local_llm.config import load_config as load_local_llm_config
 from src.local_llm.obsidian_index import retrieve_obsidian_context
 from src.local_llm.retriever import build_context_text
 from src.logger import get_logger
+from src.notifier.local_md import CHAT_ENTRY_HEADING
 from src.notifier.briefing_page import (
     NotionAppendError,
     NotionPageNotFound,
@@ -643,7 +644,7 @@ class ChatNotionImportResponse(BaseModel):
 
 def _briefing_block(date: str, question: str, answer: str) -> str:
     """The Markdown entry written both locally and to the Notion page."""
-    return f"## 追記: QA チャット ({date})\n\n**Q:** {question}\n\n{answer}\n"
+    return f"{CHAT_ENTRY_HEADING} ({date})\n\n**Q:** {question}\n\n{answer}\n"
 
 
 def _append_to_local_briefing(date: str, question: str, answer: str) -> Path:

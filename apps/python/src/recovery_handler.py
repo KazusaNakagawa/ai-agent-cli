@@ -24,7 +24,7 @@ from src.generator.briefing import (
     merge_recovered_sectors,
 )
 from src.logger import get_logger
-from src.notifier.local_md import save_briefing_md
+from src.notifier.local_md import save_briefing_md, split_chat_entries
 from src.notifier.notion import append_to_page_by_title
 from src.power import is_system_awake
 from src.utils import is_configured as _is_configured
@@ -51,7 +51,9 @@ def recover_sectors(event=None, context=None) -> dict:
         logger.info("no briefing MD for %s — nothing to recover", today)
         return _result("skipped (no briefing today)")
 
-    body = md_path.read_text(encoding="utf-8")
+    # Chat entries are left out of the merge, which replaces everything after
+    # the failure notice; save_briefing_md keeps the ones on disk.
+    body, _ = split_chat_entries(md_path.read_text(encoding="utf-8"))
     if SECTORS_FAILED_NOTICE not in body:
         logger.info("today's briefing already carries its sector sweep — nothing to recover")
         return _result("skipped (sectors already present)")

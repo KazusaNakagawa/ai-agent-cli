@@ -39,7 +39,12 @@ from src.local_llm.briefing_index import index_briefings
 from src.local_llm.config import load_config as load_local_llm_config
 from src.metrics.briefing import extract_briefing_metrics
 from src.notifier.discord import send_to_discord
-from src.notifier.local_md import save_briefing_document, save_briefing_md, save_slides
+from src.notifier.local_md import (
+    save_briefing_document,
+    save_briefing_md,
+    save_slides,
+    split_chat_entries,
+)
 from src.notifier.markdown import markdown_to_notion_blocks
 from src.notifier.notion import send_to_notion
 from src.notifier.speech import save_speech_script, synthesize_audio
@@ -59,17 +64,19 @@ def _preflight() -> None:
         logger.warning("NOTION_API_KEY or NOTION_DATABASE_ID unset — skipping Notion notification")
 
 
-def _is_degraded_md(path) -> bool:
-    """True when today's saved briefing is a half-failed body worth re-running.
+def _needs_generation(path) -> bool:
+    """True when today's file holds no usable briefing: only chat entries, or a
+    half-failed body worth re-running.
 
-    Unreadable files are treated as *not* degraded so an I/O problem keeps the
-    idempotency guard intact rather than opening the door to duplicate paid runs.
+    Unreadable files count as usable so an I/O problem keeps the idempotency
+    guard intact rather than opening the door to duplicate paid runs.
     """
     try:
-        return is_degraded_briefing(path.read_text(encoding="utf-8"))
+        briefing, _ = split_chat_entries(path.read_text(encoding="utf-8"))
     except OSError:
         logger.warning("could not read today's briefing MD (%s) — keeping the skip guard", path)
         return False
+    return not briefing.strip() or is_degraded_briefing(briefing)
 
 
 # --- workflow guard ---------------------------------------------------------
@@ -79,12 +86,13 @@ def briefing_guard(ctx) -> str | None:
     """Skip a second run on a day that already produced a real briefing.
 
     A degraded body does not count: it must not block the retry that would
-    replace it, or the full briefing stays unobtainable until tomorrow.
+    replace it, or the full briefing stays unobtainable until tomorrow. Nor do
+    chat entries saved before the run (#659).
     """
     if not BRIEFING_SKIP_IF_EXISTS:
         return None
     today_md = BRIEFING_OUTPUT_DIR / f"briefing_{date.today().strftime('%Y-%m-%d')}.md"
-    if today_md.exists() and not _is_degraded_md(today_md):
+    if today_md.exists() and not _needs_generation(today_md):
         return f"already generated today ({today_md})"
     return None
 
