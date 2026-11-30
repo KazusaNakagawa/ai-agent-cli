@@ -17,6 +17,7 @@ describe("CredentialsForm", () => {
   // it the way the backend would, so a post-mutation refetch stays consistent.
   let sources: Record<string, Source>
   let sourcesFail: boolean
+  let storage: { backend: "keychain" | "file"; path: string | null }
 
   const initial = {
     DISCORD_TOKEN: true,
@@ -27,10 +28,13 @@ describe("CredentialsForm", () => {
   }
 
   const writes = () =>
-    fetchMock.mock.calls.filter(([url]) => url !== "/api/credentials/sources")
+    fetchMock.mock.calls.filter(
+      ([url]) => url !== "/api/credentials/sources" && url !== "/api/credentials/storage",
+    )
 
   beforeEach(() => {
     sourcesFail = false
+    storage = { backend: "keychain", path: null }
     sources = Object.fromEntries(
       Object.entries(initial).map(([k, v]) => [k, v ? "keychain" : null]),
     )
@@ -40,6 +44,7 @@ describe("CredentialsForm", () => {
         if (sourcesFail) return new Response(null, { status: 500 })
         return Response.json(sources)
       }
+      if (url === "/api/credentials/storage") return Response.json(storage)
       const name = decodeURIComponent(url.split("/").pop() ?? "")
       if (init?.method === "PUT") sources = { ...sources, [name]: "keychain" }
       if (init?.method === "DELETE") sources = { ...sources, [name]: null }
@@ -49,6 +54,41 @@ describe("CredentialsForm", () => {
   })
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it("says a value goes to a plain-text file when there is no keychain (#642)", async () => {
+    storage = { backend: "file", path: "/data/.env" }
+    sources = { ...sources, DISCORD_TOKEN: "env" }
+    const user = userEvent.setup()
+    render(<CredentialsForm initial={initial} />)
+
+    // The file entry can be removed from here.
+    await waitFor(() => expect(screen.getByTestId("delete-DISCORD_TOKEN")).toBeEnabled())
+    expect(screen.getByTestId("source-env-DISCORD_TOKEN")).toHaveAttribute(
+      "title",
+      "Stored as plain text in /data/.env.",
+    )
+    expect(screen.getByTestId("credential-storage")).toHaveTextContent(
+      "Stored as plain text in /data/.env",
+    )
+    expect(screen.getByTestId("credential-storage")).not.toHaveTextContent("OS keychain.")
+    await user.click(screen.getByTestId("update-DISCORD_TOKEN"))
+    expect(screen.getByRole("dialog")).toHaveTextContent("Stored as plain text in /data/.env")
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("OS keychain under")
+  })
+
+  it("keeps the keychain wording and the disabled delete with a keychain", async () => {
+    sources = { ...sources, DISCORD_TOKEN: "env" }
+    const user = userEvent.setup()
+    render(<CredentialsForm initial={initial} />)
+
+    await screen.findByTestId("source-env-DISCORD_TOKEN")
+    expect(screen.getByTestId("delete-DISCORD_TOKEN")).toBeDisabled()
+    expect(screen.getByTestId("credential-storage")).toHaveTextContent(
+      "Stored in the OS keychain.",
+    )
+    await user.click(screen.getByTestId("update-DISCORD_TOKEN"))
+    expect(screen.getByRole("dialog")).toHaveTextContent("Stored in the OS keychain under")
   })
 
   it("renders Set / Not set badges from status", () => {
@@ -87,14 +127,32 @@ describe("CredentialsForm", () => {
     })
   })
 
-  it("renders the Channel ID input as text (not a password)", async () => {
+  it.each(["CHANNEL_ID", "NOTION_DATABASE_ID", "NOTION_DATABASE_ID_JOURNAL"])(
+    "masks the %s input like the secret keys", async (name) => {
     const user = userEvent.setup()
     render(<CredentialsForm initial={initial} />)
-    await user.click(screen.getByTestId("update-CHANNEL_ID"))
+    await user.click(screen.getByTestId(`update-${name}`))
     const input = (await screen.findByTestId(
       "credential-draft",
     )) as HTMLInputElement
+    expect(input.type).toBe("password")
+  })
+
+  it("shows the value with the eye button and masks it again on reopen", async () => {
+    const user = userEvent.setup()
+    render(<CredentialsForm initial={initial} />)
+    await user.click(screen.getByTestId("update-NOTION_DATABASE_ID"))
+    const input = (await screen.findByTestId("credential-draft")) as HTMLInputElement
+
+    await user.click(screen.getByRole("button", { name: "Show value" }))
     expect(input.type).toBe("text")
+    await user.click(screen.getByRole("button", { name: "Hide value" }))
+    expect(input.type).toBe("password")
+
+    await user.click(screen.getByRole("button", { name: "Show value" }))
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    await user.click(screen.getByTestId("update-NOTION_DATABASE_ID"))
+    expect(await screen.findByTestId("credential-draft")).toHaveAttribute("type", "password")
   })
 
   it("DELETEs the credential and flips the badge to Not set", async () => {
