@@ -2,7 +2,7 @@
 
 Personal config, raw statements and generated reports must not be readable by
 other local users. Writers go through ``write_private_text`` /
-``ensure_private_dir``; ``warn_loose_permissions`` reports anything that is
+``append_private_text`` / ``ensure_private_dir``; ``warn_loose_permissions`` reports anything that is
 group/world accessible without changing it, so a surprising mode is the
 owner's decision.
 """
@@ -50,6 +50,23 @@ def personal_paths() -> list[Path]:
     """Files and directories that hold personal data or credentials."""
     files = [paths.CONFIG_DIR / name for name in PERSONAL_CONFIG_FILES]
     return [*files, *paths.dotenv_paths(), paths.INPUT_DIR, paths.OUTPUT_DIR]
+
+
+def append_private_text(path: Path, text: str, encoding: str = "utf-8") -> None:
+    """Append ``text`` to ``path``; what this call creates is owner-only.
+
+    An existing file or directory keeps its mode, which
+    ``warn_loose_permissions`` reports if it is loose.
+    """
+    missing = [d for d in (path.parent, *path.parent.parents) if not d.exists()]
+    for directory in reversed(missing):
+        ensure_private_dir(directory)
+    created = not path.exists()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, PRIVATE_FILE_MODE)
+    with os.fdopen(fd, "a", encoding=encoding) as fh:
+        if created:
+            path.chmod(PRIVATE_FILE_MODE)  # the umask may have removed owner bits
+        fh.write(text)
 
 
 def _loose_entries(candidates: Iterable[Path]) -> list[tuple[Path, int, bool]]:
