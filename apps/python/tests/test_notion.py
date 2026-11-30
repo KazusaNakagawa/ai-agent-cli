@@ -293,3 +293,23 @@ class TestAppendToPageByTitle:
 
     def test_missing_credentials_returns_empty(self):
         assert append_to_page_by_title("本文", api_key="", database_id="db", title="t") == ""
+
+
+def test_fenced_code_becomes_one_code_block():
+    """#655: chat answers carry code; its lines must not turn into headings or lists."""
+    from src.notifier.markdown import markdown_to_notion_blocks
+
+    blocks = markdown_to_notion_blocks("before\n\n```python\n# comment\n- x = 1\n```\nafter")
+
+    assert [b["type"] for b in blocks] == ["paragraph", "code", "paragraph"]
+    assert blocks[1]["code"]["language"] == "python"
+    assert blocks[1]["code"]["rich_text"][0]["text"]["content"] == "# comment\n- x = 1"
+
+
+def test_unknown_or_unclosed_fence_still_converts():
+    from src.notifier.markdown import markdown_to_notion_blocks
+
+    blocks = markdown_to_notion_blocks("```nosuchlang\na")
+
+    assert blocks[0]["code"]["language"] == "plain text"
+    assert blocks[0]["code"]["rich_text"][0]["text"]["content"] == "a"

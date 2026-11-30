@@ -142,7 +142,7 @@ security delete-generic-password -s brief-lens -a NOTION_API_KEY</code></pre>
 <h2 id="limits">npx 版でできないこと</h2>
 <ul>
   <li><strong>毎朝の自動実行</strong>（launchd / cron、スリープ復帰後の再実行）は、今のところリポジトリを clone した環境だけで使えます。Docker 版でも使えません。<a href="source.html">ソースから使う・毎日の運用</a>を参照してください。</li>
-  <li>Q&amp;A Chat の <strong>Notion への追記</strong>は、Claude Code に <code>/notion-import</code> スキルが入っている場合に動きます。入っていなくても、ローカルの Markdown への追記は行われます。</li>
+  <li>Q&amp;A Chat の <strong>Notion への追記</strong>には <code>NOTION_API_KEY</code> と <code>NOTION_DATABASE_ID</code> が必要です。未設定でも、ローカルの Markdown への追記は行われます。</li>
 </ul>
 
 </main>

@@ -137,7 +137,7 @@ Put only the services you want the container to post to in it.
 | Cross-date briefing search, Obsidian vault context | not available: they need Ollama, which is not in the image. A chat with "search past briefings" ticked fails with HTTP 503; briefing indexing and vault retrieval only log a warning and are skipped | limitation |
 | Credentials without a keyring | saved from the Credentials screen to `/data/.env` | yes |
 | Journal sync to Notion | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID_JOURNAL` | yes |
-| Save to Notion from chat | needs the user-level `/notion-import` skill in `~/.claude/skills/`, which the container does not have; copy it in with `docker compose cp ~/.claude/skills/notion-import brief-lens:/home/node/.claude/skills/` | not yet |
+| Save to Notion from chat | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID` | yes |
 | Japanese text in charts | `fonts-noto-cjk` is installed | yes |
 | Scheduled runs | not supported: `power.py` and the `caffeinate` wrappers are macOS only, and the scheduling wrappers (`bin/*.sh`, launchd) are not in the image | limitation |
 
