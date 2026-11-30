@@ -121,7 +121,7 @@ def score_claims_batch(
         {d for c in pending for d in followup_map[c["id"]]}
     )
     bodies = "\n\n---\n\n".join(
-        storage.briefing_path(d).read_text(encoding="utf-8") for d in all_followup_dates
+        storage.read_briefing(d) for d in all_followup_dates
     )
     themes_json = json.dumps(
         [{"id": c["id"], "theme": c.get("theme", ""), "direction": c.get("direction", ""),
@@ -151,7 +151,7 @@ def score_claims_batch(
     for c in pending:
         fup_dates = followup_map[c["id"]]
         fup_bodies = "\n\n---\n\n".join(
-            storage.briefing_path(d).read_text(encoding="utf-8") for d in fup_dates
+            storage.read_briefing(d) for d in fup_dates
         )
         single_themes = json.dumps(
             [{"id": c["id"], "theme": c.get("theme", ""), "direction": c.get("direction", ""),
