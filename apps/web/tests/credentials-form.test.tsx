@@ -127,14 +127,32 @@ describe("CredentialsForm", () => {
     })
   })
 
-  it("renders the Channel ID input as text (not a password)", async () => {
+  it.each(["CHANNEL_ID", "NOTION_DATABASE_ID", "NOTION_DATABASE_ID_JOURNAL"])(
+    "masks the %s input like the secret keys", async (name) => {
     const user = userEvent.setup()
     render(<CredentialsForm initial={initial} />)
-    await user.click(screen.getByTestId("update-CHANNEL_ID"))
+    await user.click(screen.getByTestId(`update-${name}`))
     const input = (await screen.findByTestId(
       "credential-draft",
     )) as HTMLInputElement
+    expect(input.type).toBe("password")
+  })
+
+  it("shows the value with the eye button and masks it again on reopen", async () => {
+    const user = userEvent.setup()
+    render(<CredentialsForm initial={initial} />)
+    await user.click(screen.getByTestId("update-NOTION_DATABASE_ID"))
+    const input = (await screen.findByTestId("credential-draft")) as HTMLInputElement
+
+    await user.click(screen.getByRole("button", { name: "Show value" }))
     expect(input.type).toBe("text")
+    await user.click(screen.getByRole("button", { name: "Hide value" }))
+    expect(input.type).toBe("password")
+
+    await user.click(screen.getByRole("button", { name: "Show value" }))
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    await user.click(screen.getByTestId("update-NOTION_DATABASE_ID"))
+    expect(await screen.findByTestId("credential-draft")).toHaveAttribute("type", "password")
   })
 
   it("DELETEs the credential and flips the badge to Not set", async () => {

@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { SecretInput } from "@/components/ui/secret-input"
 import {
   type CredentialSource,
   credentialError,
@@ -23,17 +23,17 @@ import {
 
 type Props = { initial: Record<string, boolean> }
 
-type Field = { name: string; label: string; secret: boolean }
+type Field = { name: string; label: string }
 
 // Mirrors apps/python/src/credentials.ALLOWED_KEYS so the UI lists exactly
 // what the backend will accept.
 const FIELDS: Field[] = [
-  { name: "DISCORD_TOKEN", label: "Discord bot token", secret: true },
-  { name: "CHANNEL_ID", label: "Discord channel id", secret: false },
-  { name: "NOTION_API_KEY", label: "Notion integration key", secret: true },
-  { name: "NOTION_DATABASE_ID", label: "Notion database id", secret: false },
-  { name: "NOTION_DATABASE_ID_JOURNAL", label: "Notion journal database id", secret: false },
-  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key", secret: true },
+  { name: "DISCORD_TOKEN", label: "Discord bot token" },
+  { name: "CHANNEL_ID", label: "Discord channel id" },
+  { name: "NOTION_API_KEY", label: "Notion integration key" },
+  { name: "NOTION_DATABASE_ID", label: "Notion database id" },
+  { name: "NOTION_DATABASE_ID_JOURNAL", label: "Notion journal database id" },
+  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key" },
 ]
 
 export function CredentialsForm({ initial }: Props) {
@@ -207,14 +207,11 @@ export function CredentialsForm({ initial }: Props) {
                   <code className="ml-1 font-mono">{editing.name}</code>.
                 </DialogDescription>
               </DialogHeader>
-              <Input
+              <SecretInput
                 autoFocus
-                type={editing.secret ? "password" : "text"}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={
-                  editing.secret ? "••••••••••" : "Paste the value"
-                }
+                placeholder="••••••••••"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault()
