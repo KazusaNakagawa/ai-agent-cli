@@ -20,10 +20,6 @@ export function CredentialsPanel() {
     <div className="space-y-4">
       <header>
         <h2 className="text-xl font-semibold">Credentials</h2>
-        <p className="text-sm text-muted-foreground">
-          Stored in the OS keychain. Existing values are never shown — only
-          whether each key is set.
-        </p>
       </header>
       <CredentialsForm initial={status} />
     </div>

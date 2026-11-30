@@ -124,6 +124,12 @@ export function CredentialsForm({ initial }: Props) {
 
   return (
     <div className="space-y-3">
+      <p className="text-sm text-muted-foreground" data-testid="credential-storage">
+        {filePath
+          ? `Stored as plain text in ${filePath} (this machine has no OS keychain).`
+          : "Stored in the OS keychain."}{" "}
+        Existing values are never shown — only whether each key is set.
+      </p>
       {FIELDS.map((f) => {
         const set = Boolean(status[f.name])
         return (

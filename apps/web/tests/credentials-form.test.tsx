@@ -68,6 +68,10 @@ describe("CredentialsForm", () => {
       "title",
       "Stored as plain text in /data/.env.",
     )
+    expect(screen.getByTestId("credential-storage")).toHaveTextContent(
+      "Stored as plain text in /data/.env",
+    )
+    expect(screen.getByTestId("credential-storage")).not.toHaveTextContent("OS keychain.")
     await user.click(screen.getByTestId("update-DISCORD_TOKEN"))
     expect(screen.getByRole("dialog")).toHaveTextContent("Stored as plain text in /data/.env")
     expect(screen.getByRole("dialog")).not.toHaveTextContent("OS keychain under")
@@ -80,6 +84,9 @@ describe("CredentialsForm", () => {
 
     await screen.findByTestId("source-env-DISCORD_TOKEN")
     expect(screen.getByTestId("delete-DISCORD_TOKEN")).toBeDisabled()
+    expect(screen.getByTestId("credential-storage")).toHaveTextContent(
+      "Stored in the OS keychain.",
+    )
     await user.click(screen.getByTestId("update-DISCORD_TOKEN"))
     expect(screen.getByRole("dialog")).toHaveTextContent("Stored in the OS keychain under")
   })
