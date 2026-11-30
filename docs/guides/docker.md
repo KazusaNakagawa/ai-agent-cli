@@ -120,7 +120,7 @@ Put only the services you want the container to post to in it.
 
 ## Parity with a macOS install
 
-"Yes" means seen working on macOS with Rancher Desktop (2026-11-28 and 29).
+"Yes" means seen working on macOS with Rancher Desktop (2026-11-28 to 30).
 
 | Item | Expected in the container | Verified |
 |---|---|---|
@@ -132,7 +132,7 @@ Put only the services you want the container to post to in it.
 | Monitor | shows **only the container's own** usage: it reads `~/.claude/projects/` of the container, not the host's | limitation |
 | Cross-date briefing search, Obsidian vault context | not available: they need Ollama, which is not in the image. A chat with "search past briefings" ticked fails with HTTP 503; briefing indexing and vault retrieval only log a warning and are skipped | limitation |
 | Credentials without a keyring | `.env` route above | not yet |
-| Save to Notion from chat | needs the user-level `/notion-import` skill in `~/.claude/skills/`, which the container does not have; copy it in with `docker compose cp ~/.claude/skills/notion-import brief-lens:/home/node/.claude/skills/` | not yet |
+| Save to Notion from chat | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID` | yes |
 | Japanese text in charts | `fonts-noto-cjk` is installed | yes |
 | Scheduled runs | not supported: `power.py` and the `caffeinate` wrappers are macOS only, and the scheduling wrappers (`bin/*.sh`, launchd) are not in the image | limitation |
 

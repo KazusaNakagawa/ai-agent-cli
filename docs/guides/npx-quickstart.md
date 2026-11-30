@@ -128,8 +128,8 @@ security delete-generic-password -s brief-lens -a NOTION_API_KEY
 
 - **Scheduled runs** (launchd/cron morning briefings, sleep recovery) are clone-only for now;
   see [launchd-setup.md](launchd-setup.md).
-- **Save to Notion from chat** runs your user-level `/notion-import` Claude Code skill; without
-  it installed, the local markdown copy is still saved.
+- **Save to Notion from chat** needs `NOTION_API_KEY` and `NOTION_DATABASE_ID`, and the
+  integration connected to that database; without them, the local markdown copy is still saved.
 - Windows is not supported.
 
 ## Trying an unreleased build

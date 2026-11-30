@@ -121,6 +121,26 @@ def _paragraph_block(text: str) -> dict:
     }
 
 
+# Fence info strings mapped to the language names Notion accepts.
+_CODE_LANGUAGES = {
+    "bash": "bash", "sh": "shell", "shell": "shell", "python": "python", "py": "python",
+    "javascript": "javascript", "js": "javascript", "typescript": "typescript",
+    "ts": "typescript", "json": "json", "yaml": "yaml", "yml": "yaml", "sql": "sql",
+    "html": "html", "css": "css", "markdown": "markdown", "mermaid": "mermaid",
+}
+
+
+def _code_block(info: str, lines: list[str]) -> dict:
+    return {
+        "object": "block",
+        "type": "code",
+        "code": {
+            "rich_text": _plain_chunks("\n".join(lines)),
+            "language": _CODE_LANGUAGES.get(info.strip().lower(), "plain text"),
+        },
+    }
+
+
 def _is_table_row(line: str) -> bool:
     stripped = line.rstrip()
     return stripped.startswith("|") and stripped.endswith("|")
@@ -191,6 +211,7 @@ def _split_label_colon(line: str) -> list[str]:
 def markdown_to_notion_blocks(markdown: str) -> list[dict]:
     """Convert a Markdown string into a list of Notion block dicts.
 
+    - Fenced code blocks become Notion code blocks, kept verbatim.
     - Markdown tables become Notion table blocks.
     - Indented list items (2 spaces/tab + - or 1.) are appended to the children
       of the preceding list block.
@@ -203,6 +224,17 @@ def markdown_to_notion_blocks(markdown: str) -> list[dict]:
     i = 0
     while i < len(raw_lines):
         line = raw_lines[i]
+
+        fence = re.match(r"^\s*```([^`]*)$", line)
+        if fence:
+            i += 1
+            code_lines = []
+            while i < len(raw_lines) and raw_lines[i].strip() != "```":
+                code_lines.append(raw_lines[i])
+                i += 1
+            blocks.append(_code_block(fence.group(1), code_lines))
+            i += 1
+            continue
 
         if _is_table_row(line) or _is_table_separator(line):
             table_lines = []
