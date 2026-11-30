@@ -29,9 +29,11 @@ PERSONAL_CONFIG_FILES = (
 
 
 def ensure_private_dir(path: Path) -> None:
-    """Create ``path`` (and parents) and make the leaf directory 0700."""
+    """Create ``path`` and make it, and every parent created here, 0700."""
+    missing = [d for d in path.parents if not d.exists()]
     path.mkdir(parents=True, exist_ok=True)
-    path.chmod(PRIVATE_DIR_MODE)
+    for directory in (*reversed(missing), path):
+        directory.chmod(PRIVATE_DIR_MODE)
 
 
 def write_private_text(path: Path, text: str, encoding: str = "utf-8") -> None:
