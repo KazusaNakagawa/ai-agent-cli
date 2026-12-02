@@ -177,8 +177,16 @@ def run_workflow(
 
     try:
         _drive(wf, ctx, record, force=force, dry_run=dry_run)
-    except Exception:
-        save_run(record)  # a failed run's status is already set by _run_steps
+    except BaseException as exc:
+        # A step failure has already marked the record; a guard, lock or
+        # interrupt failure has not, and "done" would be a lie.
+        if record.finished_at is None:
+            record.status = "failed"
+            record.finished_at = _now_iso()
+            logger.error("workflow failed: %s: %s", wf.id, exc)
+        if not hasattr(exc, "workflow_run_record"):
+            exc.workflow_run_record = record
+        save_run(record)
         raise
     save_run(record)
     return record

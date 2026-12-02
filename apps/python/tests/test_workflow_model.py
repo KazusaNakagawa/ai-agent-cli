@@ -90,3 +90,9 @@ def test_input_spec_allows_required_without_default():
     spec = InputSpec("summary", required=True)
 
     assert spec.default is None
+
+
+@pytest.mark.parametrize("bad_id", ["../x", "a/b", "A", "-a", "a b", "."])
+def test_workflow_rejects_ids_that_are_not_safe_directory_names(bad_id):
+    with pytest.raises(ValueError, match="workflow id"):
+        Workflow(id=bad_id, title="T", steps=(Step("s", lambda ctx: None),))

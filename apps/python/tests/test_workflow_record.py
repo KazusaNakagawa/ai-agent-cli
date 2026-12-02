@@ -154,3 +154,40 @@ def test_non_json_inputs_do_not_abort_the_run():
     run = run_workflow(wf, {"when": {1, 2}})
 
     assert run.status == "done"
+
+
+def test_a_raising_guard_is_recorded_as_failed():
+    def bad_guard(ctx):
+        raise RuntimeError("guard exploded")
+
+    wf = Workflow(id="w", title="W", steps=(Step("a", _ok),), guard=bad_guard)
+
+    with pytest.raises(RuntimeError, match="guard exploded") as exc_info:
+        run_workflow(wf)
+
+    data = _only_record("w")[1]
+    assert data["status"] == "failed"
+    assert data["finished_at"]
+    assert exc_info.value.workflow_run_record.status == "failed"
+
+
+def test_a_lock_failure_is_recorded_as_failed():
+    wf = Workflow(id="w", title="W", steps=(Step("a", _ok),))
+
+    with patch("src.workflow.runner.run_lock", side_effect=OSError("no space")):
+        with pytest.raises(OSError):
+            run_workflow(wf)
+
+    assert _only_record("w")[1]["status"] == "failed"
+
+
+def test_an_interrupted_run_is_recorded_as_failed():
+    def interrupt(ctx):
+        raise KeyboardInterrupt
+
+    wf = Workflow(id="w", title="W", steps=(Step("a", interrupt),))
+
+    with pytest.raises(KeyboardInterrupt):
+        run_workflow(wf)
+
+    assert _only_record("w")[1]["status"] == "failed"
