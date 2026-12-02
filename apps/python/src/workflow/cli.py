@@ -14,7 +14,13 @@ from typing import Sequence
 from src.private_files import warn_loose_permissions
 from src.workflow import registry
 from src.workflow.model import Workflow
-from src.workflow.runner import WorkflowInputError, run_workflow
+from src.workflow.runner import (
+    WorkflowInputError,
+    WorkflowResumeError,
+    read_run,
+    resume_workflow,
+    run_workflow,
+)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -30,6 +36,12 @@ def _build_parser() -> argparse.ArgumentParser:
     # is dispatched in main() before argparse, because which options are valid
     # depends on the workflow and this parser cannot know them yet.
     sub.add_parser("run", help="Run one workflow: workflow run <workflow_id> [options]")
+
+    resume = sub.add_parser("resume", help="Continue a run that is awaiting approval")
+    resume.add_argument("run_id", help="run id printed when the run stopped")
+    resume.add_argument(
+        "--approve-all", action="store_true", help="Pass any later approval steps without asking"
+    )
     return parser
 
 
@@ -53,6 +65,11 @@ def _workflow_parser(wf: Workflow) -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="Run only the side-effect-free preamble steps; deliver nothing",
+    )
+    parser.add_argument(
+        "--approve-all",
+        action="store_true",
+        help="Pass approval steps without asking (for batch use)",
     )
     for spec in wf.inputs:
         # Required-ness and defaults are deliberately not declared here: the
@@ -122,10 +139,13 @@ def _cmd_run(workflow_id: str | None, options: Sequence[str]) -> int:
     opts = vars(_workflow_parser(wf).parse_args(list(options)))
     force = opts.pop("force")
     dry_run = opts.pop("dry_run")
+    approve_all = opts.pop("approve_all")
     inputs = {key: value for key, value in opts.items() if value is not None}
 
     try:
-        record = run_workflow(wf, inputs, force=force, dry_run=dry_run)
+        record = run_workflow(
+            wf, inputs, force=force, dry_run=dry_run, approve_all=approve_all
+        )
     except WorkflowInputError as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -133,10 +153,38 @@ def _cmd_run(workflow_id: str | None, options: Sequence[str]) -> int:
         print(f"workflow {wf.id} failed: {exc}", file=sys.stderr)
         return 1
 
+    _report(wf, record)
+    return 0
+
+
+def _report(wf: Workflow, record) -> None:
+    """Say how a run ended; a parked run also says how to continue it."""
     if record.status == "skipped":
         print(f"{wf.id}: skipped — {record.skip_reason}")
+    elif record.status == "awaiting_approval":
+        print(
+            f"{wf.id}: awaiting approval at step {record.pending_step!r} "
+            f"(run_id={record.run_id})"
+        )
+        print(f"approve and continue with: bin/workflow.sh resume {record.run_id}")
+    elif record.status == "rejected":
+        print(f"{wf.id}: rejected at step {record.steps[-1].id!r} (run_id={record.run_id})")
     else:
         print(f"{wf.id}: {record.status} (run_id={record.run_id})")
+
+
+def _cmd_resume(run_id: str, *, approve_all: bool) -> int:
+    try:
+        wf = registry.get(read_run(run_id).workflow_id)
+        print(f"approving the pending step of {wf.id} (run_id={run_id})")
+        record = resume_workflow(wf, run_id, approve_all=approve_all)
+    except (WorkflowResumeError, KeyError) as exc:
+        print(str(exc).strip("\"'"), file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001 — CLI boundary: report, don't traceback
+        print(f"workflow resume failed: {exc}", file=sys.stderr)
+        return 1
+    _report(wf, record)
     return 0
 
 
@@ -155,7 +203,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         return _cmd_run(rest[0] if rest else None, rest[1:])
 
-    _build_parser().parse_args(argv)  # only `list` reaches here; else it exits
+    args = _build_parser().parse_args(argv)  # `list` or `resume` reach here
+    if args.command == "resume":
+        return _cmd_resume(args.run_id, approve_all=args.approve_all)
     return _cmd_list()
 
 
