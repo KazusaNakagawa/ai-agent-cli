@@ -18,8 +18,10 @@ from typing import Any, Callable, Literal
 
 _WORKFLOW_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
-StepStatus = Literal["done", "skipped", "failed"]
-RunStatus = Literal["done", "skipped", "failed", "dry_run"]
+StepStatus = Literal["done", "skipped", "failed", "rejected"]
+RunStatus = Literal[
+    "done", "skipped", "failed", "dry_run", "awaiting_approval", "rejected"
+]
 
 
 @dataclass
@@ -62,6 +64,10 @@ class Step:
     to do; and it is the only kind of step a dry run executes, because it
     cannot deliver anything. Preamble steps must be declared first.
 
+    ``approval`` makes the runner ask a person before the step executes (CLI
+    approval gate, #456). A run that cannot ask parks itself as
+    ``awaiting_approval`` and is continued by ``resume_workflow``.
+
     There is intentionally no ``timeout`` field. Steps run in-process and a
     wall-clock limit could not actually interrupt arbitrary Python, so the field
     would look enforced without being enforced. LLM timeouts already belong to
@@ -73,10 +79,15 @@ class Step:
     best_effort: bool = False
     preamble: bool = False
     skip_if: Callable[[StepContext], bool] | None = None
+    approval: bool = False
 
     def __post_init__(self) -> None:
         if not self.id or not self.id.strip():
             raise ValueError("step id must not be blank")
+        if self.approval and self.preamble:
+            # A preamble step has no side effects, so there is nothing to approve,
+            # and it runs before the guard, where a pause would be premature.
+            raise ValueError(f"step {self.id!r}: a preamble step cannot require approval")
 
 
 @dataclass(frozen=True)
@@ -165,7 +176,8 @@ class RunRecord:
 
     ``results`` is in-memory only — it can hold a whole briefing body, and the
     record is meant to stay small enough to keep forever. ``src.workflow.record``
-    persists every field except this one.
+    persists every field except this one — except while the run is
+    ``awaiting_approval``, when ``resume`` needs the earlier steps' results.
     """
 
     run_id: str
@@ -176,4 +188,5 @@ class RunRecord:
     steps: list[StepRecord] = field(default_factory=list)
     finished_at: str | None = None
     skip_reason: str | None = None
+    pending_step: str | None = None  # the approval step an awaiting run stopped at
     results: dict[str, Any] = field(default_factory=dict)
