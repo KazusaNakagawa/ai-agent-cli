@@ -13,6 +13,7 @@ from pathlib import Path
 
 from src.config import get_obsidian_config, load_config as load_briefing_config
 from src.constants import BRIEFING_OUTPUT_DIR
+from src.private_files import write_private_text
 from src.fetcher.stocks import fetch_stock_move_map
 from src.logger import get_logger
 from src.notifier.notion import send_to_notion
@@ -451,9 +452,8 @@ def _cmd_briefing(cfg, *, post_to_notion: bool) -> int:
         article_summary=article_summary,
     )
 
-    BRIEFING_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = BRIEFING_OUTPUT_DIR / f"local_{today}.md"
-    out_path.write_text(md, encoding="utf-8")
+    write_private_text(out_path, md)
     logger.info("briefing saved: %s", out_path)
 
     if post_to_notion and not _post_briefing_to_notion(md, briefing_cfg, today):

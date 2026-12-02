@@ -13,12 +13,19 @@ old files are picked up on read, new entries use the per-entry naming.
 ``JOURNAL_DIR`` lives under ``output/`` which is gitignored, so personal
 notes are never committed (matches the briefing output convention).
 """
+import os
 import re
 import threading
 from datetime import datetime
 from pathlib import Path
 
 from src import paths
+from src.private_files import (
+    PRIVATE_FILE_MODE,
+    append_private_text,
+    ensure_private_dir,
+    write_private_text,
+)
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -101,7 +108,7 @@ def _merge_sidecar(entry_id: str, updates: dict) -> None:
     with _SIDECAR_LOCK:
         data = _read_sidecar(path)
         data.update(updates)
-        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        write_private_text(path, json.dumps(data, ensure_ascii=False))
 
 
 MAX_ITEM_LENGTH = 20  # shared limit for sidebar titles / item labels
@@ -189,6 +196,14 @@ def get_trashed_item(entry_id: str) -> str:
         return ""
 
 
+def _create_exclusive(path: Path, body: str) -> None:
+    """Create ``path`` owner-only; raise ``FileExistsError`` if it already exists."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, PRIVATE_FILE_MODE)
+    path.chmod(PRIVATE_FILE_MODE)  # the umask may have removed owner bits
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(body)
+
+
 def append_entry(content: str, date: str | None = None) -> str:
     """Create a new entry file for the given date and return its entry id.
 
@@ -202,7 +217,7 @@ def append_entry(content: str, date: str | None = None) -> str:
 
     date = date or today()
     _validate_date(date)
-    JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir(JOURNAL_DIR)
 
     now = datetime.now()
     base = f"{date}_{now.strftime('%H%M%S')}"
@@ -216,8 +231,7 @@ def append_entry(content: str, date: str | None = None) -> str:
     n = 1
     while True:
         try:
-            with open(JOURNAL_DIR / f"{entry_id}.md", "x", encoding="utf-8") as fh:
-                fh.write(body)
+            _create_exclusive(JOURNAL_DIR / f"{entry_id}.md", body)
             return entry_id
         except FileExistsError:
             # Zero-pad so reverse-lexicographic listing keeps creation order
@@ -241,8 +255,7 @@ def append_to_entry(entry_id: str, content: str) -> bool:
     path = JOURNAL_DIR / f"{entry_id}.md"
     if not path.exists() or not path.is_file():
         return False
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(f"\n\n---\n\n{text}\n")
+    append_private_text(path, f"\n\n---\n\n{text}\n")
     return True
 
 
@@ -320,7 +333,7 @@ def soft_delete(entry_id: str) -> bool:
     if not src.exists() or not src.is_file():
         return False
     trash = _deleted_dir()
-    trash.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir(trash)
     src.replace(trash / f"{entry_id}.md")
     item_src = _item_path(entry_id)
     if item_src.exists():

@@ -11,6 +11,7 @@ import uuid
 from pydantic import ValidationError
 
 from src import paths
+from src.private_files import write_private_text
 from src.claude_runner import run_claude
 from src.constants import TIMEOUT_CLAUDE_DEFAULT
 from src.generator.wordset_schema import KNOWN_CATEGORIES, WordSet
@@ -155,12 +156,8 @@ def merge_into(existing: WordSet, new: WordSet) -> WordSet:
 
 def write_output(ws: WordSet, out_dir: pathlib.Path) -> pathlib.Path:
     """Write word set to a timestamped JSON file in out_dir."""
-    out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"word_set_{time.time_ns()}.json"
-    out.write_text(
-        json.dumps(ws.model_dump(), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    write_private_text(out, json.dumps(ws.model_dump(), ensure_ascii=False, indent=2) + "\n")
     return out
 
 
