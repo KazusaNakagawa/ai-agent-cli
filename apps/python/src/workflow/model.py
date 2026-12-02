@@ -147,6 +147,7 @@ class StepRecord:
     duration_ms: int = 0
     error: str | None = None
     skip_reason: str | None = None
+    approved_at: str | None = None  # set by the approval gate (#456)
 
 
 @dataclass
@@ -154,8 +155,8 @@ class RunRecord:
     """Outcome of one workflow run.
 
     ``results`` is in-memory only — it can hold a whole briefing body, and the
-    record is meant to stay small enough to keep forever. #455 persists every
-    field except this one.
+    record is meant to stay small enough to keep forever. ``src.workflow.record``
+    persists every field except this one.
     """
 
     run_id: str
