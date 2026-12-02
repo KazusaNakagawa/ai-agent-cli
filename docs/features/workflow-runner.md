@@ -139,12 +139,13 @@ run_workflow(
 ```
 
 1. `inputs` を `wf.inputs` に対して検証する。必須欠落**と未宣言キー**は最初のステップより前に失敗させる（未宣言キーを黙って捨てると、CLI の打ち間違いがステップ内の欠損値として遠くで表面化する）
-2. `guard` を評価し、スキップ理由が返ったら `status="skipped"` で即 return（`force=True` なら評価自体しない）
-3. 各 Step を宣言順に実行する
-4. `dry_run` かつ `preamble=False` のステップ、および `skip_if` が真のステップはスキップする
-5. `approval=True` なら実行**前**に承認を求める（§6 / #456 で追加）
-6. `best_effort=True` のステップは例外を warning に落として続行、それ以外は**元の例外型のまま**伝播させてランを失敗させる（`src/handler.py` の呼び出し元が例外型とメッセージに依存しているため）
-7. 各ステップの開始 / 終了 / 所要時間 / 例外 / 承認情報を `RunRecord` に記録し、永続化する（§5）
+2. ワークフロー id ごとのロック（`output/workflow/locks/<id>.lock` への非ブロッキング `flock`、#464）を取り、実行終了まで保持する。別の実行が保持中なら `status="skipped"`（`another run of <id> is already in progress`）で return。`force=True` でもロックは外さない。`dry_run` はロックを取らない。プロセスが死ねば OS がロックを解放するので、stale lock の後始末は不要
+3. `guard` を評価し、スキップ理由が返ったら `status="skipped"` で即 return（`force=True` なら評価自体しない）
+4. 各 Step を宣言順に実行する
+5. `dry_run` かつ `preamble=False` のステップ、および `skip_if` が真のステップはスキップする
+6. `approval=True` なら実行**前**に承認を求める（§6 / #456 で追加）
+7. `best_effort=True` のステップは例外を warning に落として続行、それ以外は**元の例外型のまま**伝播させてランを失敗させる（`src/handler.py` の呼び出し元が例外型とメッセージに依存しているため）
+8. 各ステップの開始 / 終了 / 所要時間 / 例外 / 承認情報を `RunRecord` に記録し、永続化する（§5）
 
 失敗して例外を投げる場合、`RunRecord` を例外の `workflow_run_record` 属性に載せる。失敗したランの唯一の痕跡が記録なので、raise で消えてはいけない。
 
@@ -264,7 +265,7 @@ briefing には承認ステップが無いため、パイロットでは骨格�
 |---|---|
 | `md_written` | `record.results["persist"]`（`persist` ステップが返す bool） |
 | `body="dry-run"` | `record.status == "dry_run"` |
-| `body="skipped (already generated today)"` | `record.status == "skipped"` と `record.skip_reason` |
+| `body="skipped (<理由>)"` | `record.status == "skipped"` と `record.skip_reason` |
 | `statusCode=200` | 上記いずれか。失敗時は `run_workflow` が例外を投げるのでここに来ない |
 
 `bin/run.sh` も残す（`bin/workflow.sh run briefing` のエイリアスになる）。
