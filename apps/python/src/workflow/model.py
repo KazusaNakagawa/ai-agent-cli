@@ -11,9 +11,12 @@ not on the morning that workflow first runs.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from logging import Logger
 from typing import Any, Callable, Literal
+
+_WORKFLOW_ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
 StepStatus = Literal["done", "skipped", "failed"]
 RunStatus = Literal["done", "skipped", "failed", "dry_run"]
@@ -119,6 +122,12 @@ class Workflow:
     def __post_init__(self) -> None:
         if not self.id or not self.id.strip():
             raise ValueError("workflow id must not be blank")
+        # The id names a directory under output/ (run records, locks), so it
+        # must not be able to point anywhere else.
+        if not _WORKFLOW_ID_RE.fullmatch(self.id):
+            raise ValueError(
+                f"workflow id {self.id!r} must be lowercase letters, digits, '-' or '_'"
+            )
         if not self.steps:
             raise ValueError(f"workflow {self.id!r} must declare at least one step")
         seen: set[str] = set()
@@ -147,6 +156,7 @@ class StepRecord:
     duration_ms: int = 0
     error: str | None = None
     skip_reason: str | None = None
+    approved_at: str | None = None  # set by the approval gate (#456)
 
 
 @dataclass
@@ -154,8 +164,8 @@ class RunRecord:
     """Outcome of one workflow run.
 
     ``results`` is in-memory only — it can hold a whole briefing body, and the
-    record is meant to stay small enough to keep forever. #455 persists every
-    field except this one.
+    record is meant to stay small enough to keep forever. ``src.workflow.record``
+    persists every field except this one.
     """
 
     run_id: str

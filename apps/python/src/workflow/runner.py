@@ -15,6 +15,7 @@ from typing import Any
 from src.logger import get_logger
 from src.workflow.lock import run_lock
 from src.workflow.model import RunRecord, Step, StepContext, StepRecord, Workflow
+from src.workflow.record import save_run
 
 logger = get_logger(__name__)
 
@@ -174,6 +175,27 @@ def run_workflow(
 
     logger.info("workflow start: %s (run_id=%s, dry_run=%s)", wf.id, record.run_id, dry_run)
 
+    try:
+        _drive(wf, ctx, record, force=force, dry_run=dry_run)
+    except BaseException as exc:
+        # A step failure has already marked the record; a guard, lock or
+        # interrupt failure has not, and "done" would be a lie.
+        if record.finished_at is None:
+            record.status = "failed"
+            record.finished_at = _now_iso()
+            logger.error("workflow failed: %s: %s", wf.id, exc)
+        if not hasattr(exc, "workflow_run_record"):
+            exc.workflow_run_record = record
+        save_run(record)
+        raise
+    save_run(record)
+    return record
+
+
+def _drive(
+    wf: Workflow, ctx: StepContext, record: RunRecord, *, force: bool, dry_run: bool
+) -> None:
+    """Run the preamble, guard and main steps, leaving the outcome on ``record``."""
     preamble = tuple(step for step in wf.steps if step.preamble)
     main = tuple(step for step in wf.steps if not step.preamble)
 
@@ -181,16 +203,19 @@ def run_workflow(
 
     if dry_run:
         _run_steps(main, ctx, record, workflow_id=wf.id, skip_all=True)
-        return _finish(record, "dry_run")
+        _finish(record, "dry_run")
+        return
 
     # Held across the guard and the steps: the guard looks for an artifact that
     # a later step writes, so an overlapping run would otherwise pass it too.
     with run_lock(wf.id) as acquired:
         if not acquired:
-            return _skip(record, f"another run of {wf.id} is already in progress")
+            _skip(record, f"another run of {wf.id} is already in progress")
+            return
         if wf.guard is not None and not force:
             reason = wf.guard(ctx)
             if reason:
-                return _skip(record, reason)
+                _skip(record, reason)
+                return
         _run_steps(main, ctx, record, workflow_id=wf.id)
-        return _finish(record, "done")
+        _finish(record, "done")

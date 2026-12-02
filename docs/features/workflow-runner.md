@@ -203,6 +203,8 @@ run_id, workflow_id, status, started_at, finished_at, inputs, skip_reason
 steps[]: { id, status, duration_ms, error, skip_reason, approved_at }
 ```
 
+記録はランナーが終端状態（`done` / `skipped` / `failed` / `dry_run`）ごとに書く。書き込みはベストエフォートで、書けなければ警告ログだけを残し、成功したランを失敗にしない。失敗時は元の例外をそのまま送出する。
+
 `StepContext.results`（各ステップの戻り値）は**記録に含めない**。ブリーフィング本文まるごとが入り得るので、永続的に持ち続ける記録としては重すぎる。例外は承認ゲート付きワークフローで、その扱いは §6 に書く。
 
 これは journal `2026-09-02_083119` で「本命」として挙げたエージェント実行のメトリクス層を、ワークフロー粒度で自動的に満たす。使えば勝手に貯まるので継続コストがかからない。
