@@ -8,15 +8,15 @@ from src.metrics.xss import extract_xss_metrics
 from src.notifier.discord import send_to_discord
 from src.notifier.notion import send_to_notion
 from src.logger import get_logger
+from src.private_files import write_private_text
 from src.utils import is_configured as _is_configured
 
 logger = get_logger(__name__)
 
 
 def _write_md_fallback(text: str, filename: str) -> Path:
-    OUTPUT_DIR.mkdir(exist_ok=True)
     path = OUTPUT_DIR / filename
-    path.write_text(text, encoding="utf-8")
+    write_private_text(path, text)
     return path
 
 

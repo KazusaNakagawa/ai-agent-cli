@@ -8,6 +8,7 @@ from typing import Any
 
 from src.constants import BRIEFING_OUTPUT_DIR, OUTPUT_DIR
 from src.notifier.local_md import split_chat_entries
+from src.private_files import write_private_text
 
 EVAL_DIR = OUTPUT_DIR / "eval"
 CLAIMS_DIR = EVAL_DIR / "claims"
@@ -23,8 +24,7 @@ _BRIEFING_RE = re.compile(r"^briefing_(\d{4}-\d{2}-\d{2})\.md$")
 
 
 def save_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_private_text(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
 def load_json(path: Path) -> Any:

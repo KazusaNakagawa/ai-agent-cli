@@ -1117,6 +1117,23 @@ def test_cmd_briefing_prefetches_and_writes_local_file(monkeypatch, tmp_path):
     assert fake.notion_calls == []
 
 
+def test_cmd_briefing_writes_owner_only_file(monkeypatch, tmp_path):
+    """The local briefing is created 0600 under a 0700 directory (#670)."""
+    import os
+    import stat
+
+    previous = os.umask(0o022)
+    try:
+        fake = _FakeRunCLI(monkeypatch, tmp_path)
+        assert cli.main(["--briefing", "--root", str(tmp_path)]) == 0
+    finally:
+        os.umask(previous)
+
+    (path,) = fake.output_dir.glob("local_*.md")
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(fake.output_dir.stat().st_mode) == 0o700
+
+
 def test_cmd_briefing_strips_fabricated_urls_from_output(monkeypatch, tmp_path, caplog):
     fake = _FakeRunCLI(
         monkeypatch,
