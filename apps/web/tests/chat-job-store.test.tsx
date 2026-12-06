@@ -382,6 +382,10 @@ describe("chatJobStore", () => {
       expect(screen.getByTestId("status")).toHaveTextContent("failed")
     })
     expect(screen.getByTestId("status")).toHaveTextContent("no longer available")
-    expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    // Persistence runs in an effect after the render that shows "failed", so
+    // wait for it instead of reading storage in the same tick (flaky on CI).
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
   })
 })
