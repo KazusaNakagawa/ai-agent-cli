@@ -313,3 +313,56 @@ def test_unknown_or_unclosed_fence_still_converts():
 
     assert blocks[0]["code"]["language"] == "plain text"
     assert blocks[0]["code"]["rich_text"][0]["text"]["content"] == "a"
+
+
+def _texts(block):
+    return "".join(rt["text"]["content"] for rt in block[block["type"]]["rich_text"])
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["1. **ファイルに保存する：** 書き込みを許可してもらえれば保存します。",
+     "1. **ファイルに保存する**： 書き込みを許可してもらえれば保存します。"],
+)
+def test_numbered_label_keeps_its_number_without_stray_asterisks(line):
+    """A numbered "**label：** content" line must not leave "**" in the label."""
+    blocks = _markdown_to_blocks(line)
+
+    assert _texts(blocks[0]) == "1. ファイルに保存する"
+    assert _texts(blocks[1]) == "書き込みを許可してもらえれば保存します。"
+    assert "*" not in _texts(blocks[0]) + _texts(blocks[1])
+
+
+def test_numbered_item_without_label_stays_a_list_item():
+    blocks = _markdown_to_blocks("12. ただの項目")
+
+    assert [b["type"] for b in blocks] == ["numbered_list_item"]
+    assert _texts(blocks[0]) == "ただの項目"
+
+
+@pytest.mark.parametrize("fence", ["````", "`````", "~~~", "~~~~"])
+def test_longer_or_tilde_fence_keeps_inner_markdown_verbatim(fence):
+    """A fence of 4+ backticks (or tildes) wraps Markdown that itself holds ``` fences."""
+    md = f"before\n{fence}markdown\n# 見出し\n```\ncode\n```\n- [ ] todo\n{fence}\nafter"
+
+    blocks = _markdown_to_blocks(md)
+
+    assert [b["type"] for b in blocks] == ["paragraph", "code", "paragraph"]
+    assert blocks[1]["code"]["rich_text"][0]["text"]["content"] == "# 見出し\n```\ncode\n```\n- [ ] todo"
+
+
+def test_shorter_fence_does_not_close_a_longer_one():
+    blocks = _markdown_to_blocks("````\na\n```\nb\n````")
+
+    assert [b["type"] for b in blocks] == ["code"]
+    assert blocks[0]["code"]["rich_text"][0]["text"]["content"] == "a\n```\nb"
+
+
+def test_label_content_with_a_long_asterisk_run_converts_quickly():
+    """No polynomial backtracking on a run of "*" after the label (CodeQL)."""
+    import time
+
+    start = time.monotonic()
+    blocks = _markdown_to_blocks("- **ラベル：** " + "*" * 50_000 + " x" + " " * 50_000)
+    assert time.monotonic() - start < 1.0
+    assert _texts(blocks[0]) == "ラベル"
