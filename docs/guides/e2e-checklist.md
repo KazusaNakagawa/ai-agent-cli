@@ -1,0 +1,109 @@
+# E2E checklist
+
+A manual pass over every feature in every way the app is installed. Automated
+tests (`pytest`, `npm test`, `npm run test:e2e`) run against one environment with
+external services stubbed out, so they cannot catch a feature that breaks only
+where a dependency is missing — for example, "search past briefings" failing
+with a raw HTTP 503 in Docker because Ollama is not in the image.
+
+## When to run it
+
+- Before a `dev` → `main` sync that ships a release (`brief-lens` on npm, the Docker image).
+- When a change touches a feature that uses an optional dependency (table below):
+  run that feature's rows in every environment.
+- When adding a new environment or install method: add a column and run everything.
+
+## How to use it
+
+1. Copy the [run sheet](#run-sheet) into the release PR (or the PR making the change).
+2. Tick a row only after doing it in a real browser or shell. Reading code or a
+   passing unit test does not count.
+3. A row marked **L** (documented limitation) is still checked: confirm the
+   failure is the documented one and the user sees a message that says what is
+   missing, not a stack trace or a bare status code.
+4. If a row fails, file an issue and link it from the PR before merging.
+
+## Environments
+
+| Column | Install | How to start |
+|---|---|---|
+| **Clone** | macOS, this repository | `bin/serve.sh`; batch jobs via `bin/workflow.sh` |
+| **npx** | macOS, `npx brief-lens` (data in `~/.brief-lens/`) | `npx brief-lens` — Web UI only, no `bin/*.sh` |
+| **Docker** | `docker compose` on macOS or Linux (data in the `/data` volume) | [docker.md](docker.md) |
+
+Marks: **✓** must work · **L** documented limitation (check the message) · **—** not offered there.
+
+## Optional dependencies
+
+Every feature that needs one of these must keep working, or fail with a clear
+message, when it is missing. Run the "when missing" check with it absent.
+
+| Dependency | Used by | Clone | npx | Docker | Required behavior when missing |
+|---|---|---|---|---|---|
+| Claude CLI login | every model call | ✓ | ✓ | ✓ (login inside the container) | Auth screen says "not logged in"; runs fail with that message |
+| Ollama + `bge-m3` | Q&A "search past briefings", briefing indexing, Obsidian vault context, `bin/local_llm.sh` | ✓ if installed | ✓ if installed | L (not in the image) | Indexing and vault context log a warning and continue; a chat with "search past briefings" must say Ollama is unavailable |
+| OS keychain | Credentials screen | ✓ | ✓ | L (falls back to `/data/.env`) | Credentials are saved to `.env` from the screen |
+| Notion API key + database ID | briefing page, Journal sync, "Save to Notion" | ✓ | ✓ | ✓ | Briefing still writes the local file; a warning says Notion was skipped |
+| Discord bot token + channel | briefing notification | ✓ | ✓ | ✓ | Briefing completes; a warning says Discord was skipped |
+| macOS `say` | speech audio (`speech.audio`) | ✓ | ✓ | L | Briefing completes without audio |
+| `caffeinate`, launchd | scheduled runs, sleep guard | ✓ | — | L | — |
+| Chrome / Edge | voice input in Q&A and Journal | ✓ | ✓ | ✓ | Other browsers do not show the mic button |
+
+## Run sheet
+
+Copy from here into the PR. Fill the environment(s) checked and the date.
+
+```markdown
+### E2E checklist (docs/guides/e2e-checklist.md)
+Environments: Clone / npx / Docker — checked on YYYY-MM-DD
+
+**Start and auth**
+- [ ] App starts and the Web UI opens from the host browser (Clone ✓ / npx ✓ / Docker ✓)
+- [ ] Web UI is not reachable from the LAN address (all ✓)
+- [ ] Auth screen shows the Claude login; logged out shows a clear message (all ✓)
+- [ ] Switching auth mode to `api` with a key works; `cli` mode does not pass `ANTHROPIC_API_KEY` (all ✓)
+- [ ] Credentials: save and delete one; storage shown matches the environment (Clone/npx keychain, Docker `.env`)
+- [ ] A group/world-readable personal file logs a warning at startup (all ✓)
+
+**Briefing**
+- [ ] Run screen: a daily briefing completes and opens in the Briefing screen (all ✓)
+- [ ] Briefing body has summary, stories, geopolitics, FX, holdings and sectors (all ✓)
+- [ ] Briefing search and opening an older briefing work (all ✓)
+- [ ] Notion page created when the key is set; skipped cleanly when not (all ✓)
+- [ ] `bin/workflow.sh run daily` completes (Clone ✓ / npx — / Docker —)
+- [ ] Discord notification posted when configured; skipped with a warning when not (all ✓)
+- [ ] Speech audio produced when `speech.audio` is on (Clone/npx ✓ / Docker L)
+
+**Q&A chat**
+- [ ] Question about today's briefing streams an answer (all ✓)
+- [ ] Image attachment (paste, drop and picker) is answered (all ✓)
+- [ ] "Search past briefings" ticked: answer uses older briefings (Clone/npx ✓ with Ollama) — without Ollama, the message names Ollama (Docker L)
+- [ ] Obsidian vault context used when configured; without Ollama the chat still answers (Clone/npx ✓ / Docker L)
+- [ ] "Save to Notion" creates the page and the local copy (all ✓)
+- [ ] Reload during an answer, then return: the answer resumes (all ✓)
+- [ ] Voice input in Chrome/Edge (all ✓)
+
+**Journal**
+- [ ] Create, edit, delete, restore from trash (all ✓)
+- [ ] Brainstorm chat answers with recent entries as context (all ✓)
+- [ ] Saving to `trusted_write_dirs` works (Clone/npx ✓ / Docker L: lost on recreate)
+- [ ] Sync to Notion when configured (all ✓)
+
+**Config and other screens**
+- [ ] Config: edit and save `briefing.json`; first-run seed from the example (all ✓)
+- [ ] Portfolio, Watch sectors, Geopolitical screens load and save (all ✓)
+- [ ] Monitor shows usage for this environment's own `~/.claude` (Clone/npx ✓ / Docker L)
+- [ ] Export downloads the zip (all ✓)
+- [ ] Archive the chat history (all ✓)
+- [ ] Japanese text renders in charts (all ✓)
+
+**Failures found**
+- (none) / #issue
+```
+
+## Keeping it current
+
+- A PR that adds a feature, a screen or an external dependency adds its row here
+  in the same PR, including the "when missing" behavior.
+- When a limitation is fixed, change its **L** to **✓** here and in the
+  [Docker parity table](docker.md#parity-with-a-macos-install).
