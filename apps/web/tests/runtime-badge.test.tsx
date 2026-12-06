@@ -10,7 +10,7 @@ describe("Docker badge (#627)", () => {
   it("is an icon with an accessible label in a container", () => {
     render(<ServiceTabs inDocker />)
     const badge = screen.getByTestId("runtime-badge")
-    expect(badge).toHaveAttribute("title", "Running in Docker")
+    expect(badge).toHaveAttribute("data-tip", "Running in Docker")
     expect(badge).toHaveTextContent("Running in Docker")
   })
 

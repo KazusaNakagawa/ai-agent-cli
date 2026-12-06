@@ -134,7 +134,8 @@ Put only the services you want the container to post to in it.
 | Journal | stored under `/data/output`; brainstorm works with the container's login | yes |
 | Journal chat saving files (`trusted_write_dirs`) | directories under `/data` or `~/.claude` are ignored; any other directory is not on a volume | limitation: such files are lost when the container is recreated |
 | Monitor | shows **only the container's own** usage: it reads `~/.claude/projects/` of the container, not the host's | limitation |
-| Cross-date briefing search, Obsidian vault context | not available: they need Ollama, which is not in the image. A chat with "search past briefings" ticked fails with HTTP 503; briefing indexing and vault retrieval only log a warning and are skipped | limitation |
+| Search past briefings | Ollama is not in the image, so the chat searches the briefing files itself with read-only file tools confined to the briefing directory (keyword search instead of embeddings) | yes (2026-12-06) |
+| Briefing indexing, Obsidian vault context | not available: they need Ollama. Both only log a warning and are skipped | limitation |
 | Credentials without a keyring | saved from the Credentials screen to `/data/.env` | yes |
 | Journal sync to Notion | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID_JOURNAL` | yes |
 | Save to Notion from chat | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID` | yes |

@@ -26,6 +26,12 @@ os.environ["OLLAMA_HOST"] = "http://127.0.0.1:9"
 os.environ["LOCAL_LLM_CHROMA_PATH"] = tempfile.mkdtemp(prefix="pytest-chroma-")
 atexit.register(shutil.rmtree, os.environ["LOCAL_LLM_CHROMA_PATH"], ignore_errors=True)
 
+# Never write to the real log directory: tests log fake 529s and failed runs,
+# which would make the real app.log misleading (#676). Set before any src module
+# creates a logger; forced so a developer's own setting cannot override it.
+os.environ["BRIEF_LENS_LOG_DIR"] = tempfile.mkdtemp(prefix="pytest-log-")
+atexit.register(shutil.rmtree, os.environ["BRIEF_LENS_LOG_DIR"], ignore_errors=True)
+
 import keyring
 from keyring.backends import fail as _fail_keyring
 

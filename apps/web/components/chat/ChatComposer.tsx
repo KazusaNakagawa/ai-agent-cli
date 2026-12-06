@@ -162,7 +162,7 @@ export function ChatComposer({
               data-testid="mic-button"
               aria-label={listening ? "音声入力停止" : "音声入力開始"}
               aria-pressed={listening}
-              title={listening ? "音声入力停止" : "音声入力開始 (ja-JP)"}
+              data-tip={listening ? "音声入力停止" : "音声入力開始 (ja-JP)"}
             >
               {listening ? <Square aria-hidden className="h-4 w-4" /> : <Mic aria-hidden className="h-4 w-4" />}
             </Button>
@@ -187,7 +187,7 @@ export function ChatComposer({
               className="rounded-full"
               onClick={onCancel}
               data-testid="cancel-button"
-              title="送信中の応答を中止 (Esc)"
+              data-tip="送信中の応答を中止 (Esc)"
             >
               {cancelLabel}
             </Button>

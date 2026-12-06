@@ -54,10 +54,10 @@ describe("Sidebar collapse", () => {
     expect(document.documentElement.hasAttribute(HTML_ATTR)).toBe(false)
   })
 
-  it("nav links always expose title and aria-label so tooltips work when collapsed", () => {
+  it("nav links always expose a tooltip and aria-label so they work when collapsed", () => {
     renderSidebar()
     expect(screen.getByTestId("nav-portfolio")).toHaveAttribute(
-      "title",
+      "data-tip",
       "Portfolio",
     )
     expect(screen.getByTestId("nav-portfolio")).toHaveAttribute(

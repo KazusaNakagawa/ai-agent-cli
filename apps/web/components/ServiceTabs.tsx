@@ -39,7 +39,7 @@ export function ServiceTabs({ inDocker = false }: { inDocker?: boolean }) {
       {inDocker && (
         <span
           data-testid="runtime-badge"
-          title="Running in Docker"
+          data-tip="Running in Docker"
           className="ml-auto flex items-center px-1 text-muted-foreground"
         >
           <Container aria-hidden className="h-4 w-4" />

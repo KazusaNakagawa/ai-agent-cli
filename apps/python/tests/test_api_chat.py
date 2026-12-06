@@ -328,26 +328,99 @@ async def test_post_chat_search_history_no_matches_still_creates_session(
     assert "--session-id" in cmd  # session still created normally
 
 
-async def test_post_chat_search_history_ollama_unavailable_returns_503(
-    authed_client, briefing_setup, monkeypatch
-):
-    from src.local_llm.clients import OllamaUnavailable
+def _retrieval_raising(exc):
+    def _raise(cfg, question, **kw):
+        raise exc
+    return _raise
 
+
+def _ollama_unavailable():
+    from src.local_llm.clients import OllamaUnavailable
+    return OllamaUnavailable("Cannot reach Ollama. Run 'ollama serve' to start it.")
+
+
+def _embed_mismatch():
+    from src.local_llm.clients import EmbedModelMismatch
+    return EmbedModelMismatch("collection was built with another embed model")
+
+
+@pytest.mark.parametrize("make_exc", [_ollama_unavailable, _embed_mismatch])
+async def test_post_chat_search_history_without_ollama_lets_claude_read_briefings(
+    authed_client, briefing_setup, monkeypatch, tmp_path, make_exc
+):
+    """#679: no 503 — the turn gets read-only file tools inside the briefing dir."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    (tmp_path / "settings.json").write_text(
+        '{"model": "sonnet", "permissions": {"allow": ["Read"]}}', encoding="utf-8"
+    )
     factory = _make_popen()
     monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
-
-    def _raise(cfg, question, **kw):
-        raise OllamaUnavailable("Cannot reach Ollama. Run 'ollama serve' to start it.")
-
-    monkeypatch.setattr("web.routers.chat.retrieve_briefing_context", _raise)
+    monkeypatch.setattr("web.routers.chat.retrieve_briefing_context", _retrieval_raising(make_exc()))
 
     response = await authed_client.post(
         "/api/chat",
         json={"date": "2026-05-30", "question": "Q?", "search_history": True},
     )
 
-    assert response.status_code == 503
-    assert factory.calls == []  # no subprocess spawned — request rejected up front
+    assert response.status_code == 202
+    cmd, kwargs = factory.calls[0]
+    # Confined by the working directory: reads elsewhere need a permission a
+    # headless turn cannot get.
+    assert kwargs["cwd"] == briefing_setup
+    assert cmd[cmd.index("--tools") + 1] == "WebSearch,Read,Grep,Glob"
+    assert cmd[cmd.index("--allowedTools") + 1] == "WebSearch"
+    assert cmd[cmd.index("--permission-mode") + 1] == "default"
+    assert "--strict-mcp-config" in cmd
+    # No settings, so a user `allow: Read` cannot widen the file tools; only
+    # the model is carried over.
+    assert cmd[cmd.index("--setting-sources") + 1] == ""
+    assert cmd[cmd.index("--model") + 1] == "sonnet"
+    # One system prompt only: the CLI keeps just the last --append-system-prompt.
+    assert cmd.count("--append-system-prompt") == 1
+    prompt = cmd[cmd.index("--append-system-prompt") + 1]
+    assert "== test briefing ==" in prompt
+    assert "briefing_YYYY-MM-DD.md" in prompt
+
+
+async def test_post_chat_search_history_without_ollama_on_resume_still_sends_the_hint(
+    authed_client, briefing_setup, monkeypatch
+):
+    (briefing_setup / ".sessions" / "2026-05-30").write_text("saved-uuid-xyz")
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+    monkeypatch.setattr(
+        "web.routers.chat.retrieve_briefing_context", _retrieval_raising(_ollama_unavailable())
+    )
+
+    await authed_client.post(
+        "/api/chat",
+        json={"date": "2026-05-30", "question": "Q?", "search_history": True},
+    )
+
+    cmd, kwargs = factory.calls[0]
+    assert "--resume" in cmd
+    assert cmd.count("--append-system-prompt") == 1
+    assert "briefing_YYYY-MM-DD.md" in cmd[cmd.index("--append-system-prompt") + 1]
+    assert kwargs["cwd"] == briefing_setup
+
+
+async def test_post_chat_with_retrieval_keeps_web_search_only(
+    authed_client, briefing_setup, monkeypatch
+):
+    """With Ollama working, the turn is unchanged: no file tools, default cwd."""
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+    monkeypatch.setattr("web.routers.chat.retrieve_briefing_context", lambda cfg, q, **kw: [])
+
+    await authed_client.post(
+        "/api/chat",
+        json={"date": "2026-05-30", "question": "Q?", "search_history": True},
+    )
+
+    cmd, kwargs = factory.calls[0]
+    assert cmd[cmd.index("--tools") + 1] == "WebSearch"
+    assert "--setting-sources" not in cmd
+    assert kwargs.get("cwd") is None
 
 
 async def test_chat_subprocess_env_strips_anthropic_api_key_in_cli_mode(
