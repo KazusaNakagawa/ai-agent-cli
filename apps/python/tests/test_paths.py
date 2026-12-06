@@ -53,6 +53,8 @@ def test_state_dir_shares_brief_lens_home(tmp_path):
 
 def test_module_constants_hang_off_the_env_home(monkeypatch, tmp_path):
     monkeypatch.setenv("BRIEF_LENS_HOME", str(tmp_path))
+    # conftest points the log dir elsewhere; drop that to see the home default.
+    monkeypatch.delenv("BRIEF_LENS_LOG_DIR", raising=False)
     try:
         reloaded = importlib.reload(paths)
         assert reloaded.CONFIG_DIR == tmp_path / "config"
@@ -61,8 +63,52 @@ def test_module_constants_hang_off_the_env_home(monkeypatch, tmp_path):
         assert reloaded.INPUT_DIR == tmp_path / "input"
         assert reloaded.TOKEN_FILE == tmp_path / "session-token"
     finally:
-        monkeypatch.delenv("BRIEF_LENS_HOME")
+        # Restore every env var before reloading, so LOG_DIR returns to the
+        # conftest temp dir instead of the real log directory.
+        monkeypatch.undo()
         importlib.reload(paths)
+
+
+# --- resolve_log_dir ---
+
+
+def test_log_dir_defaults_under_the_data_home(tmp_path):
+    assert paths.resolve_log_dir({}) == APP_ROOT / "log"
+    assert paths.resolve_log_dir({"BRIEF_LENS_HOME": str(tmp_path)}) == tmp_path / "log"
+
+
+def test_log_dir_override_beats_the_data_home(tmp_path):
+    env = {"BRIEF_LENS_HOME": str(tmp_path / "home"), "BRIEF_LENS_LOG_DIR": str(tmp_path / "logs")}
+    assert paths.resolve_log_dir(env) == tmp_path / "logs"
+
+
+def test_log_dir_override_makes_relative_paths_absolute(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    assert paths.resolve_log_dir({"BRIEF_LENS_LOG_DIR": "logs"}) == tmp_path / "logs"
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_log_dir_treats_blank_override_as_unset(value):
+    assert paths.resolve_log_dir({"BRIEF_LENS_LOG_DIR": value}) == APP_ROOT / "log"
+
+
+# --- test isolation (#676) ---
+
+
+def test_pytest_never_logs_into_the_real_log_directory():
+    import logging
+
+    real = paths.resolve_data_home({}) / "log"
+    assert not paths.LOG_DIR.is_relative_to(real)
+    files = [
+        Path(h.baseFilename)
+        for lg in logging.Logger.manager.loggerDict.values()
+        if isinstance(lg, logging.Logger)
+        for h in lg.handlers
+        if isinstance(h, logging.FileHandler)
+    ]
+    assert files, "expected src loggers with file handlers to exist"
+    assert not [f for f in files if f.is_relative_to(real)]
 
 
 def test_read_only_assets_stay_in_the_source_tree(monkeypatch, tmp_path):
