@@ -59,6 +59,13 @@ throwaway tmp dir, so `~/.ai-agent` (state.json, session token) and the personal
 Per `CLAUDE.md`, screen changes are verified in a real browser via Playwright —
 reproduce the reported issue first, then confirm the fix removes it.
 
+## Manual E2E across environments
+
+Automated tests run in one environment with external services stubbed. Before a
+release, and for any change to a feature with an optional dependency (Ollama,
+keychain, Notion, macOS-only tools), run [e2e-checklist.md](e2e-checklist.md)
+in the clone, `npx` and Docker setups.
+
 ## Dependency management
 
 ```bash
