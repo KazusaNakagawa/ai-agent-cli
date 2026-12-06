@@ -139,12 +139,13 @@ run_workflow(
 ```
 
 1. `inputs` を `wf.inputs` に対して検証する。必須欠落**と未宣言キー**は最初のステップより前に失敗させる（未宣言キーを黙って捨てると、CLI の打ち間違いがステップ内の欠損値として遠くで表面化する）
-2. `guard` を評価し、スキップ理由が返ったら `status="skipped"` で即 return（`force=True` なら評価自体しない）
-3. 各 Step を宣言順に実行する
-4. `dry_run` かつ `preamble=False` のステップ、および `skip_if` が真のステップはスキップする
-5. `approval=True` なら実行**前**に承認を求める（§6 / #456 で追加）
-6. `best_effort=True` のステップは例外を warning に落として続行、それ以外は**元の例外型のまま**伝播させてランを失敗させる（`src/handler.py` の呼び出し元が例外型とメッセージに依存しているため）
-7. 各ステップの開始 / 終了 / 所要時間 / 例外 / 承認情報を `RunRecord` に記録し、永続化する（§5）
+2. ワークフロー id ごとのロック（`output/workflow/locks/<id>.lock` への非ブロッキング `flock`、#464）を取り、実行終了まで保持する。別の実行が保持中なら `status="skipped"`（`another run of <id> is already in progress`）で return。`force=True` でもロックは外さない。`dry_run` はロックを取らない。プロセスが死ねば OS がロックを解放するので、stale lock の後始末は不要
+3. `guard` を評価し、スキップ理由が返ったら `status="skipped"` で即 return（`force=True` なら評価自体しない）
+4. 各 Step を宣言順に実行する
+5. `dry_run` かつ `preamble=False` のステップ、および `skip_if` が真のステップはスキップする
+6. `approval=True` なら実行**前**に承認を求める（§6 / #456 で追加）
+7. `best_effort=True` のステップは例外を warning に落として続行、それ以外は**元の例外型のまま**伝播させてランを失敗させる（`src/handler.py` の呼び出し元が例外型とメッセージに依存しているため）
+8. 各ステップの開始 / 終了 / 所要時間 / 例外 / 承認情報を `RunRecord` に記録し、永続化する（§5）
 
 失敗して例外を投げる場合、`RunRecord` を例外の `workflow_run_record` 属性に載せる。失敗したランの唯一の痕跡が記録なので、raise で消えてはいけない。
 
@@ -202,6 +203,8 @@ run_id, workflow_id, status, started_at, finished_at, inputs, skip_reason
 steps[]: { id, status, duration_ms, error, skip_reason, approved_at }
 ```
 
+記録はランナーが終端状態（`done` / `skipped` / `failed` / `dry_run`）ごとに書く。書き込みはベストエフォートで、書けなければ警告ログだけを残し、成功したランを失敗にしない。失敗時は元の例外をそのまま送出する。
+
 `StepContext.results`（各ステップの戻り値）は**記録に含めない**。ブリーフィング本文まるごとが入り得るので、永続的に持ち続ける記録としては重すぎる。例外は承認ゲート付きワークフローで、その扱いは §6 に書く。
 
 これは journal `2026-09-02_083119` で「本命」として挙げたエージェント実行のメトリクス層を、ワークフロー粒度で自動的に満たす。使えば勝手に貯まるので継続コストがかからない。
@@ -219,6 +222,15 @@ steps[]: { id, status, duration_ms, error, skip_reason, approved_at }
 - 承認ステップより前のステップの戻り値は **JSON シリアライズ可能**でなければならない。シリアライズできない値を返したステップがあった場合、中断時点で**明示的にエラーにする** — 黙って落として再開時に `KeyError` を出すより、その場で気づける方がよい
 - `resume` は記録から `results` を復元して `StepContext` を組み立て、`status="done"` の記録があるステップは**再実行しない**
 - 承認ステップを持たないワークフロー（briefing を含む）はこの制約を受けず、`results` は従来どおりメモリ内のみ
+
+**実装上の取り決め**（#456）
+
+- 端末で `n`（または Enter、EOF）と答えると `status="rejected"` で止まり、そのステップは実行されない。終了コードは 0。
+- 非対話環境では `status="awaiting_approval"` と `pending_step` を記録して終了する。この書き込みだけは厳格で、失敗すれば例外にする（記録が消えるとランごと失われるため）。先行ステップの戻り値が JSON にできないときは、そのステップ id を挙げた `ApprovalError` になる。
+- `bin/workflow.sh resume <run_id>` の実行自体が、止まっていたステップの承認になる。再開後に別の承認ステップがあれば、通常のランと同じく改めて確認する。`--approve-all` はそれも通す。
+- 再開はロックを取り、ガードは再評価しない。記録にすでに結果があるステップ（`done` / `skipped` / best-effort で失敗）は再実行しない。
+- `results` を記録に含めるのは `awaiting_approval` の間だけで、完了すると記録から消える。
+- 承認の記録は `approved_at`（ステップごと）。`dry_run` は承認ステップを通らない。`preamble` のステップに `approval` は付けられない。
 
 briefing には承認ステップが無いため、パイロットでは骨格を作って通すだけになる。実際に使われるのは後続の業務プロセスから。
 
@@ -264,7 +276,7 @@ briefing には承認ステップが無いため、パイロットでは骨格�
 |---|---|
 | `md_written` | `record.results["persist"]`（`persist` ステップが返す bool） |
 | `body="dry-run"` | `record.status == "dry_run"` |
-| `body="skipped (already generated today)"` | `record.status == "skipped"` と `record.skip_reason` |
+| `body="skipped (<理由>)"` | `record.status == "skipped"` と `record.skip_reason` |
 | `statusCode=200` | 上記いずれか。失敗時は `run_workflow` が例外を投げるのでここに来ない |
 
 `bin/run.sh` も残す（`bin/workflow.sh run briefing` のエイリアスになる）。

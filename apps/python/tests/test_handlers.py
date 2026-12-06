@@ -83,6 +83,18 @@ def stub_slides():
         yield stub
 
 
+@pytest.fixture(autouse=True)
+def isolated_briefing_output(tmp_path_factory):
+    """Keep every test off the real ``output/briefing``.
+
+    The skip guard reads it: on a machine where today's briefing already exists,
+    a pipeline test would otherwise be skipped and fail. Tests that exercise the
+    guard patch their own directory over this one.
+    """
+    with patch("src.handler.BRIEFING_OUTPUT_DIR", tmp_path_factory.mktemp("briefing")):
+        yield
+
+
 # ---------------------------------------------------------------------------
 # Briefing handler
 # ---------------------------------------------------------------------------

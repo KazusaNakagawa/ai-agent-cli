@@ -13,26 +13,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { SecretInput } from "@/components/ui/secret-input"
 import {
   type CredentialSource,
   credentialError,
   fetchCredentialSources,
+  fetchCredentialStorage,
 } from "@/lib/credentials"
 
 type Props = { initial: Record<string, boolean> }
 
-type Field = { name: string; label: string; secret: boolean }
+type Field = { name: string; label: string }
 
 // Mirrors apps/python/src/credentials.ALLOWED_KEYS so the UI lists exactly
 // what the backend will accept.
 const FIELDS: Field[] = [
-  { name: "DISCORD_TOKEN", label: "Discord bot token", secret: true },
-  { name: "CHANNEL_ID", label: "Discord channel id", secret: false },
-  { name: "NOTION_API_KEY", label: "Notion integration key", secret: true },
-  { name: "NOTION_DATABASE_ID", label: "Notion database id", secret: false },
-  { name: "NOTION_DATABASE_ID_JOURNAL", label: "Notion journal database id", secret: false },
-  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key", secret: true },
+  { name: "DISCORD_TOKEN", label: "Discord bot token" },
+  { name: "CHANNEL_ID", label: "Discord channel id" },
+  { name: "NOTION_API_KEY", label: "Notion integration key" },
+  { name: "NOTION_DATABASE_ID", label: "Notion database id" },
+  { name: "NOTION_DATABASE_ID_JOURNAL", label: "Notion journal database id" },
+  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key" },
 ]
 
 export function CredentialsForm({ initial }: Props) {
@@ -43,6 +44,14 @@ export function CredentialsForm({ initial }: Props) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sources, setSources] = useState<Record<string, CredentialSource>>({})
+  // The .env path when there is no OS keychain, otherwise null.
+  const [filePath, setFilePath] = useState<string | null>(null)
+  useEffect(() => {
+    // Advisory like the sources badge: on failure the keychain wording stays.
+    fetchCredentialStorage()
+      .then((s) => setFilePath(s.backend === "file" ? s.path : null))
+      .catch(() => setFilePath(null))
+  }, [])
 
   // Best effort: the source badge is advisory, so a failed fetch just hides it.
   const refreshSources = useCallback(() => {
@@ -115,6 +124,12 @@ export function CredentialsForm({ initial }: Props) {
 
   return (
     <div className="space-y-3">
+      <p className="text-sm text-muted-foreground" data-testid="credential-storage">
+        {filePath
+          ? `Stored as plain text in ${filePath} (this machine has no OS keychain).`
+          : "Stored in the OS keychain."}{" "}
+        Existing values are never shown — only whether each key is set.
+      </p>
       {FIELDS.map((f) => {
         const set = Boolean(status[f.name])
         return (
@@ -130,7 +145,11 @@ export function CredentialsForm({ initial }: Props) {
                 {sources[f.name] === "env" && (
                   <Badge
                     variant="outline"
-                    title="Read from .env or the shell, not the OS keychain. Set it here, then remove it from .env."
+                    data-tip={
+                      filePath
+                        ? `Stored as plain text in ${filePath}.`
+                        : "Read from .env or the shell, not the OS keychain. Set it here, then remove it from .env."
+                    }
                     data-testid={`source-env-${f.name}`}
                   >
                     From .env
@@ -155,8 +174,9 @@ export function CredentialsForm({ initial }: Props) {
                   variant="ghost"
                   size="sm"
                   onClick={() => void remove(f.name)}
-                  // An .env value has no keychain entry to delete.
-                  disabled={!set || sources[f.name] === "env" || busy === f.name}
+                  // An .env value has no keychain entry to delete; without a
+                  // keychain, the file itself is what gets edited.
+                  disabled={!set || (!filePath && sources[f.name] === "env") || busy === f.name}
                   data-testid={`delete-${f.name}`}
                 >
                   Delete
@@ -181,18 +201,17 @@ export function CredentialsForm({ initial }: Props) {
                   {status[editing.name] ? "Update" : "Set"} {editing.label}
                 </DialogTitle>
                 <DialogDescription>
-                  Stored in the OS keychain under
+                  {filePath
+                    ? `Stored as plain text in ${filePath} (this machine has no OS keychain) as`
+                    : "Stored in the OS keychain under"}
                   <code className="ml-1 font-mono">{editing.name}</code>.
                 </DialogDescription>
               </DialogHeader>
-              <Input
+              <SecretInput
                 autoFocus
-                type={editing.secret ? "password" : "text"}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={
-                  editing.secret ? "••••••••••" : "Paste the value"
-                }
+                placeholder="••••••••••"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault()

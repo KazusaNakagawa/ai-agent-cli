@@ -29,6 +29,8 @@ export type JournalEntry = {
   size: number
   item: string
   notion_url: string
+  /** The server's clock is UTC, so the id's time is UTC (#634). */
+  utc?: boolean
 }
 
 export type JournalNavContextValue = {

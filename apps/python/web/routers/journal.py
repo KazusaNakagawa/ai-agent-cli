@@ -6,6 +6,7 @@
 
 Notes are stored under ``output/journal/`` (gitignored), one file per entry.
 """
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -28,6 +29,7 @@ class JournalEntry(BaseModel):
     size: int  # bytes
     item: str  # short label ≤20 chars, empty for legacy entries
     notion_url: str  # synced Notion page URL, empty if not yet synced
+    utc: bool = False  # the server's clock is UTC, so the id's time is UTC
 
 
 class JournalListResponse(BaseModel):
@@ -55,7 +57,18 @@ class AppendEntryResponse(BaseModel):
     date: str
 
 
+def _server_clock_is_utc() -> bool:
+    """Whether the local time used in entry ids is UTC (#634).
+
+    Checked in January and July: a zone that is at offset zero for part of the
+    year only (such as London) writes local times, not UTC.
+    """
+    year = datetime.now().year
+    return all(datetime(year, month, 1).astimezone().utcoffset() == timedelta(0) for month in (1, 7))
+
+
 def _to_entries(files: list[tuple[str, Path]]) -> list[JournalEntry]:
+    utc = _server_clock_is_utc()
     return [
         JournalEntry(
             id=entry_id,
@@ -63,6 +76,7 @@ def _to_entries(files: list[tuple[str, Path]]) -> list[JournalEntry]:
             size=path.stat().st_size,
             item=journal_store.get_item(entry_id),
             notion_url=journal_store.get_notion_url(entry_id),
+            utc=utc,
         )
         for entry_id, path in files
     ]
@@ -78,6 +92,7 @@ def list_journal() -> JournalListResponse:
 def list_trash() -> JournalListResponse:
     """Return soft-deleted journal entries, newest first."""
     files = journal_store.list_trashed()
+    utc = _server_clock_is_utc()
     entries = [
         JournalEntry(
             id=entry_id,
@@ -85,6 +100,7 @@ def list_trash() -> JournalListResponse:
             size=path.stat().st_size,
             item=journal_store.get_trashed_item(entry_id),
             notion_url="",  # trashed entries aren't sync-linked in the UI
+            utc=utc,
         )
         for entry_id, path in files
     ]

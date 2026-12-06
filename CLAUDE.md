@@ -57,6 +57,7 @@ bin/chat.sh                 # Launch chat session
 ## UI Verification
 
 - When fixing or changing a screen in `apps/web`, verify the behavior in a real browser via Playwright (`apps/web/e2e/`, or an ad hoc script run from `apps/web` with `node script.mjs` using `@playwright/test`'s `chromium`) instead of relying on code reading alone. Reproduce the reported issue first, then confirm the fix removes it.
+- Before a release, and for any change to a feature that uses an optional dependency (Ollama, OS keychain, Notion, macOS-only tools), run `docs/guides/e2e-checklist.md` in every environment it lists (clone, `npx`, Docker). A PR that adds a feature, screen or external dependency adds its row there, including what the user sees when the dependency is missing.
 
 ## Code Style
 

@@ -1,4 +1,7 @@
+import atexit
 import os
+import shutil
+import tempfile
 from pathlib import Path
 
 # Tests load tests/config/briefing.json, never the real config. The env var must
@@ -15,6 +18,20 @@ os.environ.setdefault("BRIEFING_CONFIG_PATH", str(Path(__file__).parent / "confi
 # setdefault so a developer's own PYTHON_KEYRING_BACKEND cannot override it.
 os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.fail.Keyring"
 
+# Never reach the developer's Ollama or the real chroma index: the briefing
+# pipeline's indexing step would embed every real briefing into
+# apps/python/.chroma_db. Port 9 refuses at once and the step logs and goes on.
+# Forced, not setdefault, so a developer's own settings cannot override it.
+os.environ["OLLAMA_HOST"] = "http://127.0.0.1:9"
+os.environ["LOCAL_LLM_CHROMA_PATH"] = tempfile.mkdtemp(prefix="pytest-chroma-")
+atexit.register(shutil.rmtree, os.environ["LOCAL_LLM_CHROMA_PATH"], ignore_errors=True)
+
+# Never write to the real log directory: tests log fake 529s and failed runs,
+# which would make the real app.log misleading (#676). Set before any src module
+# creates a logger; forced so a developer's own setting cannot override it.
+os.environ["BRIEF_LENS_LOG_DIR"] = tempfile.mkdtemp(prefix="pytest-log-")
+atexit.register(shutil.rmtree, os.environ["BRIEF_LENS_LOG_DIR"], ignore_errors=True)
+
 import keyring
 from keyring.backends import fail as _fail_keyring
 
@@ -24,6 +41,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src import claude_rates, credentials, journal_store, state as state_mod, weekly_recap_state
+from src.workflow import lock as workflow_lock
+from src.workflow import record as workflow_record
 from web import auth
 from web.app import app
 
@@ -123,6 +142,18 @@ def isolated_weekly_recap_state(monkeypatch, tmp_path):
     ``~/.ai-agent/weekly_recap.json`` and suppress their next real recap.
     """
     monkeypatch.setattr(weekly_recap_state, "STATE_FILE", tmp_path / "weekly_recap.json")
+
+
+@pytest.fixture(autouse=True)
+def isolated_workflow_runs(monkeypatch, tmp_path):
+    """Keep run records out of the real output/ directory."""
+    monkeypatch.setattr(workflow_record, "RUNS_DIR", tmp_path / "runs")
+
+
+@pytest.fixture(autouse=True)
+def isolated_workflow_locks(monkeypatch, tmp_path):
+    """Keep run locks out of the real output/, where a live run may hold one."""
+    monkeypatch.setattr(workflow_lock, "LOCK_DIR", tmp_path / "locks")
 
 
 @pytest.fixture

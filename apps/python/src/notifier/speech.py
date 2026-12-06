@@ -13,6 +13,7 @@ from pathlib import Path
 
 from src.constants import TIMEOUT_SPEECH_AUDIO
 from src.logger import get_logger
+from src.private_files import write_private_text
 
 logger = get_logger(__name__)
 
@@ -21,9 +22,8 @@ _ENGINE = "say"
 
 def save_speech_script(text: str, output_dir: Path, day: date) -> Path:
     """Write the script as ``briefing_YYYY-MM-DD.txt`` and return its path."""
-    output_dir.mkdir(parents=True, exist_ok=True)
     path = output_dir / f"briefing_{day.strftime('%Y-%m-%d')}.txt"
-    path.write_text(text, encoding="utf-8")
+    write_private_text(path, text)
     logger.info("speech script written: %s (%d chars)", path, len(text))
     return path
 

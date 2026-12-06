@@ -148,7 +148,7 @@ export function UsageBarChart({
                 data-testid={`usage-bar-${i}`}
                 data-active={active}
                 aria-label={`${record.label} ${formatShortTime(record.timestamp)}: ${formatMetricValue(metric, value)}`}
-                title={record.label}
+                data-tip={record.label}
                 className="flex h-full flex-1 flex-col justify-end"
                 onMouseEnter={() => onActiveChange?.(i)}
                 onFocus={() => onActiveChange?.(i)}

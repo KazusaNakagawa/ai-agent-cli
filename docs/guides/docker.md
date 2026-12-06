@@ -104,23 +104,27 @@ Then press the folder button in Workspace and choose `~/brief-lens-output`.
 
 ### Discord / Notion credentials
 
-There is no keyring in the container, so saving them from the Web UI is explained as
-unavailable (#616). Use the `.env` route instead:
+There is no keyring in the container, so the Credentials screen saves values as plain text
+in `/data/.env` (mode 0600) and says so. They apply without a restart. Values may use
+letters, digits and `. _ : / + = -`. Enter the value alone: a pasted `NAME=value` line is
+saved as is, and the entry then stays "Not synced to Notion".
+
+To copy several from a file instead:
 
 ```bash
 docker compose exec -T brief-lens sh -c 'umask 077; cat > /data/.env' < my.env
 docker compose restart
 ```
 
-A `/data/.env` that an earlier version of this guide left owned by root cannot be read by
-the app; give it back with
+This replaces the whole file. A `/data/.env` that an earlier version of this guide left
+owned by root cannot be read by the app; give it back with
 `docker run --rm -v brief-lens_brief-lens-data:/data alpine chown 1000:1000 /data/.env`.
 `my.env` uses the variable names of [`.env.example`](../../.env.example).
 Put only the services you want the container to post to in it.
 
 ## Parity with a macOS install
 
-"Yes" means seen working on macOS with Rancher Desktop (2026-11-28 and 29).
+"Yes" means seen working on macOS with Rancher Desktop (2026-11-28 to 30).
 
 | Item | Expected in the container | Verified |
 |---|---|---|
@@ -130,9 +134,11 @@ Put only the services you want the container to post to in it.
 | Journal | stored under `/data/output`; brainstorm works with the container's login | yes |
 | Journal chat saving files (`trusted_write_dirs`) | directories under `/data` or `~/.claude` are ignored; any other directory is not on a volume | limitation: such files are lost when the container is recreated |
 | Monitor | shows **only the container's own** usage: it reads `~/.claude/projects/` of the container, not the host's | limitation |
-| Cross-date briefing search, Obsidian vault context | not available: they need Ollama, which is not in the image. A chat with "search past briefings" ticked fails with HTTP 503; briefing indexing and vault retrieval only log a warning and are skipped | limitation |
-| Credentials without a keyring | `.env` route above | not yet |
-| Save to Notion from chat | needs the user-level `/notion-import` skill in `~/.claude/skills/`, which the container does not have; copy it in with `docker compose cp ~/.claude/skills/notion-import brief-lens:/home/node/.claude/skills/` | not yet |
+| Search past briefings | Ollama is not in the image, so the chat searches the briefing files itself with read-only file tools confined to the briefing directory (keyword search instead of embeddings) | yes (2026-12-06) |
+| Briefing indexing, Obsidian vault context | not available: they need Ollama. Both only log a warning and are skipped | limitation |
+| Credentials without a keyring | saved from the Credentials screen to `/data/.env` | yes |
+| Journal sync to Notion | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID_JOURNAL` | yes |
+| Save to Notion from chat | needs `NOTION_API_KEY` and `NOTION_DATABASE_ID` | yes |
 | Japanese text in charts | `fonts-noto-cjk` is installed | yes |
 | Scheduled runs | not supported: `power.py` and the `caffeinate` wrappers are macOS only, and the scheduling wrappers (`bin/*.sh`, launchd) are not in the image | limitation |
 

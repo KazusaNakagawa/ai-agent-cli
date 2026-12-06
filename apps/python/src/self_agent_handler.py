@@ -8,6 +8,7 @@ import pathlib
 import time
 
 from src import paths
+from src.private_files import append_private_text, write_private_text
 from src.config import CONFIG
 from src.fetcher.judgment_log import fetch_new_entries, write_watermark
 from src.generator.self_profile import generate_self_profile_update
@@ -28,9 +29,8 @@ def _load_profile(path: pathlib.Path) -> str | None:
 
 
 def _write_report(report: str, out_dir: pathlib.Path) -> pathlib.Path:
-    out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"self_agent_report_{time.time_ns()}.md"
-    out.write_text(report, encoding="utf-8")
+    write_private_text(out, report)
     return out
 
 
@@ -38,9 +38,7 @@ def _apply_profile_diff(diff: str, path: pathlib.Path) -> None:
     """Append a durable profile diff. No-op when the diff is empty."""
     if not diff.strip():
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as f:
-        f.write("\n\n" + diff + "\n")
+    append_private_text(path, "\n\n" + diff + "\n")
 
 
 def _collect_tags(entries: list[dict]) -> list[str]:

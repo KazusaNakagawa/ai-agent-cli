@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date
 
 from src.evaluator import storage
+from src.private_files import write_private_text
 
 _WEIGHT = {"hit": 1.0, "partial": 0.5, "miss": 0.0}
 
@@ -180,12 +181,10 @@ def build_report() -> str:
     html = _build_html(agg)
 
     # Latest report (always overwritten)
-    storage.REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    storage.REPORT_PATH.write_text(html, encoding="utf-8")
+    write_private_text(storage.REPORT_PATH, html)
 
     # Dated report (accumulated)
     dated_path = storage.dated_report_path(date.today().isoformat())
-    dated_path.parent.mkdir(parents=True, exist_ok=True)
-    dated_path.write_text(html, encoding="utf-8")
+    write_private_text(dated_path, html)
 
     return html

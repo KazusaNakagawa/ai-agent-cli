@@ -112,7 +112,7 @@ docker compose exec brief-lens claude auth login   # 初回のみ</code></pre>
 <p>ブラウザで <code>http://localhost:3000</code> を開きます。初回は Python 環境をデータ用ボリュームに入れるため、数分かかります。ポートを変えるときは <code>BRIEF_LENS_PORT=3100 docker compose up</code> のように指定します。</p>
 <ul>
   <li><strong>公開範囲</strong> — Web UI はホストの <code>127.0.0.1</code> にだけ公開します。LAN の他の端末からは届かず、API は公開しません。また Web UI の API ルート（データの読み書き）は、<code>localhost</code> と <code>127.0.0.1</code> 以外の宛先（Host）へのリクエストを 403 で拒否します。画面の HTML 自体は返りますが、データは読み込めません。IP アドレスや <code>host.docker.internal</code> ではなく <code>localhost</code> で開いてください。</li>
-  <li><strong>認証情報</strong> — Discord / Notion の認証情報はコンテナにキーチェーンがないため、データ用ボリュームの <code>/data/.env</code> に書きます（手順は <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#discord--notion-credentials">docker.md</a>）。</li>
+  <li><strong>認証情報</strong> — コンテナにはキーチェーンがないため、<span class="ui">Config → Credentials</span> で保存した値は、データ用ボリュームの <code>/data/.env</code> に平文で書き込まれます（詳しくは <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md#discord--notion-credentials">docker.md</a>）。</li>
   <li><strong>Monitor</strong> — コンテナ自身の Claude Code の利用分だけが表示され、ホストの利用分は含まれません。</li>
 </ul>
 <div class="callout callout--warn">
@@ -142,7 +142,7 @@ security delete-generic-password -s brief-lens -a NOTION_API_KEY</code></pre>
 <h2 id="limits">npx 版でできないこと</h2>
 <ul>
   <li><strong>毎朝の自動実行</strong>（launchd / cron、スリープ復帰後の再実行）は、今のところリポジトリを clone した環境だけで使えます。Docker 版でも使えません。<a href="source.html">ソースから使う・毎日の運用</a>を参照してください。</li>
-  <li>Q&amp;A Chat の <strong>Notion への追記</strong>は、Claude Code に <code>/notion-import</code> スキルが入っている場合に動きます。入っていなくても、ローカルの Markdown への追記は行われます。</li>
+  <li>Q&amp;A Chat の <strong>Notion への追記</strong>には <code>NOTION_API_KEY</code> と <code>NOTION_DATABASE_ID</code> が必要です。未設定でも、ローカルの Markdown への追記は行われます。</li>
 </ul>
 
 </main>

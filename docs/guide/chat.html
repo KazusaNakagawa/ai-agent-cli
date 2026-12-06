@@ -34,7 +34,7 @@
 
 <h2 id="ask">質問する</h2>
 <ol class="steps">
-  <li>質問の対象は<strong>今日の日付のブリーフィング</strong>です。今日の分がまだないとエラーになるので、先に実行します。右上の <span class="ui">Document</span> は、横に表示して読むブリーフィングを選ぶだけで、質問の対象は変わりません。</li>
+  <li>右上の <span class="ui">Document</span> で、質問の対象にするブリーフィングを選びます。最初は最新のものが選ばれています。週次の振り返りなど、日次のブリーフィング以外を開いている間は、最新の日次ブリーフィングが対象です。対象が今日でないときは、入力欄に日付が表示されます。Notion への追記も、質問したときの日付のページに行います。</li>
   <li>下の入力欄（<span class="ui">Ask about today's briefing…</span>）に質問を書いて、送信ボタン（↑）を押します。入力欄の上に並ぶ候補を押すと、その質問をそのまま入力できます。</li>
   <li>回答が届き始めます。続けて質問すると、同じ会話の続きとして扱われます。</li>
 </ol>
@@ -50,12 +50,12 @@
   <tbody>
     <tr><td><span class="ui">+</span></td><td>画像を添付します。チャートのスクリーンショットなどを見せて質問できます。入力欄へのドラッグ＆ドロップや貼り付けでも添付できます</td></tr>
     <tr><td>マイク</td><td>音声で入力します（日本語。Chrome / Edge で使えます）</td></tr>
-    <tr><td><span class="ui">過去ブリーフィングを検索</span></td><td>選んでいる日付だけでなく、過去のブリーフィング全体から関連する部分を探して回答に使います。下の注意を参照してください</td></tr>
+    <tr><td><span class="ui">過去ブリーフィングを検索</span></td><td>選んでいる日付だけでなく、過去のブリーフィング全体から関連する部分を探して回答に使います。探し方は環境によって違います（下の説明）</td></tr>
   </tbody>
 </table></div>
-<div class="callout callout--warn">
-  <span class="callout__title">過去ブリーフィングの検索にはローカル LLM が必要です。</span>
-  この機能は、Ollama と Chroma で作った過去ブリーフィングの索引を使います。ローカル LLM モードを用意していない環境でチェックを入れると、検索が使えないというエラーになります。セットアップはリポジトリの <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/features/local-llm.md">local-llm.md</a> を参照してください。
+<div class="callout">
+  <span class="callout__title">過去ブリーフィングの検索は、Ollama がなくても使えます。</span>
+  ローカル LLM モード（Ollama と Chroma）を用意していれば、過去ブリーフィングの索引から意味の近い部分を探します。用意していない環境（Docker を含む）では、Claude が過去のブリーフィングのファイルを日付や言葉で直接探して答えます。この場合は言葉の一致で探すので、言い回しが違うと見つからないことがあります。日付をはっきり書くと見つかりやすくなります。Claude が読めるのはブリーフィングのフォルダの中だけです。ローカル LLM モードのセットアップはリポジトリの <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/features/local-llm.md">local-llm.md</a> を参照してください。
 </div>
 
 <h2 id="notion">回答を Notion に追記する</h2>
@@ -71,8 +71,8 @@
 </table></div>
 <p>Notion への追記と同時に、ローカルの <code>briefing_YYYY-MM-DD.md</code> にも質問と回答が追記されます（<span class="ui">ローカル md にも追記済</span> と表示されます）。</p>
 <div class="callout">
-  <span class="callout__title">Notion への追記は Claude Code のスキルで行います。</span>
-  追記先は、タイトルが <code>マーケットブリーフィング — YYYY-MM-DD</code> のページです。ページが実際に更新されたときだけ「追記済」になります。追記は、ユーザーの <code>/notion-import</code> スキル（<code>~/.claude/skills/notion-import/</code>）の手順で行います。スキルがない環境では、ローカルの Markdown への追記だけが行われます。このとき Claude が使えるのは、使い捨ての作業フォルダー内のファイル読み書きと、Notion の検索・ページ作成・ページ更新だけです。Claude Code の設定は読み込まないので、設定で許可していても、ほかのコネクタやほかの場所には届きません。スキルが作る Markdown は、これまでどおり <code>output/</code> に置かれます。
+  <span class="callout__title">Notion への追記に必要なのは認証情報だけです。</span>
+  <code>NOTION_API_KEY</code> と <code>NOTION_DATABASE_ID</code> を設定し、そのデータベースにインテグレーションを接続してください。追記先は、そのデータベースにある、タイトルが <code>マーケットブリーフィング — YYYY-MM-DD</code> のページです。ページは作成しないので、その日のブリーフィングを投稿する前は、ローカルの Markdown への追記だけになります。アプリが Notion API を直接呼ぶので、Claude Code のスキルやコネクタは使いません。
 </div>
 
 <h2 id="cli">ターミナルで質問する</h2>

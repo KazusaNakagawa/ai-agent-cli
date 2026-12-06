@@ -91,7 +91,7 @@ BRIEFING_SKIP_IF_EXISTS: bool = True
 # Notion
 NOTION_CHAR_LIMIT = 2000
 NOTION_INLINE_RE = re.compile(r"\*\*(.+?)\*\*|\[([^\]]+)\]\((https?://[^\)]+)\)")
-NOTION_LABEL_COLON_RE = re.compile(r"^([-*]\s+)?([^：\n]{1,30}：)(.+)")
+NOTION_LABEL_COLON_RE = re.compile(r"^([-*]\s+|(\d+)\.\s+)?([^：\n]{1,30}：)(.+)")
 NOTION_LIST_TYPES = {"numbered_list_item", "bulleted_list_item"}
 NOTION_INDENT_RE = re.compile(r"^( {2,}|\t)([-*]|\d+\.)\s+(.*)")
 NOTION_HEADING_RE = re.compile(r"^#{1,}\s")

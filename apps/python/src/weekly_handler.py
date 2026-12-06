@@ -249,6 +249,9 @@ def weekly_handler(event=None, context=None):
 
     record = run_workflow(get_workflow("weekly"), force=True)
 
+    if record.status == "skipped":
+        return {"statusCode": 200, "body": f"skipped ({record.skip_reason})"}
+
     if not record.results.get("fetch"):
         return {"statusCode": 204, "body": "No pages found."}
 

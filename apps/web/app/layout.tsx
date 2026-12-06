@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 
 import { ThemeProvider, themeBootScript } from "@/components/ThemeProvider";
+import { TooltipLayer } from "@/components/ui/TooltipLayer";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -35,7 +36,10 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+          <TooltipLayer />
+        </ThemeProvider>
       </body>
     </html>
   );

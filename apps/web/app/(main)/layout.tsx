@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { apiFetch } from "@/lib/api"
 import { Sidebar } from "@/components/Sidebar"
 import { ServiceTabs } from "@/components/ServiceTabs"
+import { TimezoneSync } from "@/components/TimezoneSync"
 import { JournalChatBridge } from "@/components/journal/JournalChatBridge"
 import { ChatJobStateProvider } from "@/lib/chatJobStore"
 import { ChatStateProvider } from "@/lib/chatStore"
@@ -42,6 +43,7 @@ export default async function MainLayout({
               <JournalNavProvider>
                 <WorkspaceStateProvider>
                   <JournalChatBridge />
+                  <TimezoneSync />
                   <div className="flex h-dvh overflow-hidden">
                     <Sidebar />
                     <main className="flex flex-1 flex-col overflow-hidden">

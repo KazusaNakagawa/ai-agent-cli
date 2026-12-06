@@ -98,6 +98,7 @@ def build_cmd(
     session_file: Path,
     history_context: str | None = None,
     vault_context: str | None = None,
+    history_search_hint: str | None = None,
 ) -> list[str]:
     """Return claude CLI args, resuming if a saved session exists, else creating
     a new one and persisting the UUID to ``session_file``.
@@ -112,12 +113,21 @@ def build_cmd(
 
     ``vault_context`` is retrieved excerpts from the user's Obsidian vault
     notes, injected the same way as ``history_context`` (new sessions only).
+
+    ``history_search_hint`` (#679) tells the model to search past briefings
+    itself when the retrieval index is unavailable. Unlike the excerpts it is
+    sent on resume too, because the file tools are granted per turn. The CLI
+    keeps only the last ``--append-system-prompt``, so it is folded into the
+    one system prompt rather than passed as a second flag.
     """
     name = session_name_for(target_date)
 
     if session_file.exists():
         session_id = session_file.read_text().strip()
-        return ["claude", "--resume", session_id, "--name", name]
+        cmd = ["claude", "--resume", session_id, "--name", name]
+        if history_search_hint:
+            cmd += ["--append-system-prompt", history_search_hint]
+        return cmd
 
     session_id = str(uuid.uuid4())
     session_file.parent.mkdir(parents=True, exist_ok=True)
@@ -153,6 +163,8 @@ def build_cmd(
             f"{wrap_untrusted(vault_context, label='obsidian_note_excerpts')}\n"
             "=== END ==="
         )
+    if history_search_hint:
+        context += f"\n\n{history_search_hint}"
     return [
         "claude",
         "--session-id", session_id,

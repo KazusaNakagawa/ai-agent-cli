@@ -40,6 +40,25 @@ htmlcov/
 # Editor
 .vscode/*
 !.vscode/settings.json
+# swap files carry the local user name, host name and path
+*.sw[a-p]
+*~
+\#*\#
+.#*
+
+# Merge / patch leftovers and backups
+*.orig
+*.rej
+*.bak
+
+# Logs written outside log/
+*.log
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
 
 # OS
 .DS_Store

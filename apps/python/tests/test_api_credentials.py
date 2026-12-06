@@ -1,8 +1,13 @@
 """Tests for /api/credentials — Keychain CRUD endpoints."""
+import os
+import stat
+from types import SimpleNamespace
+
 import keyring.errors
 import pytest
+from dotenv import dotenv_values
 
-from src import credentials, paths
+from src import config, credentials, paths
 
 pytestmark = pytest.mark.usefixtures("isolated_keyring", "clear_credential_env")
 
@@ -113,20 +118,100 @@ async def _call(client, method):
     return await getattr(client, method)("/api/credentials/NOTION_API_KEY", **kwargs)
 
 
-@pytest.mark.parametrize(("method", "verb"), [("put", "add"), ("delete", "remove")])
-async def test_no_keyring_backend_returns_503_with_env_alternative(
-    authed_client, monkeypatch, method, verb
-):
+@pytest.fixture
+def env_file(tmp_path, monkeypatch):
+    """The .env the file fallback writes to. Never the real one."""
+    path = tmp_path / ".env"
+    monkeypatch.setattr(paths, "dotenv_paths", lambda: [path])
+    return path
+
+
+@pytest.fixture
+def no_backend(monkeypatch):
     error = keyring.errors.NoKeyringError("no backend")
     _break_keyring(monkeypatch, get_password=error, set_password=error, delete_password=error)
+
+
+@pytest.mark.parametrize(("method", "verb"), [("put", "add"), ("delete", "remove")])
+async def test_no_backend_in_strict_mode_still_returns_503(
+    authed_client, monkeypatch, env_file, no_backend, method, verb
+):
+    # Strict mode refuses to read .env, so writing there would be useless.
+    monkeypatch.setenv(credentials.STRICT_ENV, "1")
     response = await _call(authed_client, method)
     assert response.status_code == 503
     detail = response.json()["detail"]
     assert "No OS keychain backend" in detail
-    assert f"{verb} " in detail and "NOTION_API_KEY" in detail
-    assert str(paths.dotenv_paths()[0]) in detail
-    assert "restart" in detail
+    assert f"{verb} " in detail and str(env_file) in detail
+    assert not env_file.exists()
     assert "secret-value" not in response.text
+
+
+async def test_without_a_keychain_put_writes_env_file_and_applies_it(
+    authed_client, env_file, no_backend, caplog
+):
+    env_file.write_text("# mine\nOTHER=1\nexport NOTION_API_KEY=old\nCHANNEL_ID=9", encoding="utf-8")
+    env_file.chmod(0o644)
+
+    response = await _call(authed_client, "put")
+
+    assert response.status_code == 204
+    assert env_file.read_text(encoding="utf-8") == (
+        "# mine\nOTHER=1\nCHANNEL_ID=9\nNOTION_API_KEY=secret-value\n"
+    )
+    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    # Usable without a restart, by dotenv as well as by this process.
+    assert credentials.get_credential("NOTION_API_KEY") == "secret-value"
+    assert dotenv_values(env_file)["NOTION_API_KEY"] == "secret-value"
+    assert "secret-value" not in caplog.text and "secret-value" not in response.text
+
+
+async def test_put_updates_an_already_loaded_config(authed_client, env_file, no_backend, monkeypatch):
+    loaded = SimpleNamespace(notion_api_key="old", discord_token="", discord_channel_id="", notion_database_id="")
+    monkeypatch.setattr(config, "_CONFIG_CACHE", loaded)
+    assert (await _call(authed_client, "put")).status_code == 204
+    assert loaded.notion_api_key == "secret-value"
+    assert (await _call(authed_client, "delete")).status_code == 204
+    assert loaded.notion_api_key == ""
+
+
+async def test_without_a_keychain_delete_removes_only_that_line(authed_client, env_file, no_backend):
+    env_file.write_text("A=1\nNOTION_API_KEY=x\nB=2\n", encoding="utf-8")
+    os.environ["NOTION_API_KEY"] = "x"
+    response = await _call(authed_client, "delete")
+    assert response.status_code == 204
+    assert env_file.read_text(encoding="utf-8") == "A=1\nB=2\n"
+    assert credentials.get_credential("NOTION_API_KEY") is None
+
+
+async def test_env_file_symlink_is_kept(authed_client, env_file, no_backend, tmp_path):
+    real = tmp_path / "real.env"
+    real.write_text("A=1\n", encoding="utf-8")
+    env_file.symlink_to(real)
+    assert (await _call(authed_client, "put")).status_code == 204
+    assert env_file.is_symlink()
+    assert "NOTION_API_KEY=secret-value" in real.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("value", ["a\nDISCORD_TOKEN=evil", "has space", "q'uote", "$(id)", "a#b", "back\\slash"])
+async def test_values_that_could_alter_the_file_or_a_shell_are_refused(
+    authed_client, env_file, no_backend, value
+):
+    response = await authed_client.put("/api/credentials/NOTION_API_KEY", json={"value": value})
+    assert response.status_code == 400
+    assert not env_file.exists()
+    assert value not in response.json()["detail"]
+
+
+async def test_storage_reports_the_file_without_a_keychain(authed_client, env_file, no_backend):
+    response = await authed_client.get("/api/credentials/storage")
+    assert response.json() == {"backend": "file", "path": str(env_file)}
+
+
+async def test_storage_reports_the_keychain_and_put_leaves_env_alone(authed_client, env_file):
+    assert (await authed_client.get("/api/credentials/storage")).json() == {"backend": "keychain", "path": None}
+    assert (await _call(authed_client, "put")).status_code == 204
+    assert not env_file.exists()
 
 
 async def test_locked_keychain_on_put_does_not_suggest_env(authed_client, monkeypatch):

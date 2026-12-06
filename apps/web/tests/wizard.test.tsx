@@ -9,6 +9,7 @@ describe("Wizard", () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }))
     vi.stubGlobal("fetch", fetchMock)
   })
   afterEach(() => {
@@ -68,6 +69,13 @@ describe("Wizard", () => {
     await user.type(await screen.findByTestId("tickers-input"), "AAA")
     await user.click(screen.getByTestId("wizard-primary"))
     await user.type(await screen.findByTestId("cred-NOTION_DATABASE_ID"), "abc")
+    for (const name of ["DISCORD_TOKEN", "CHANNEL_ID", "NOTION_API_KEY", "NOTION_DATABASE_ID"]) {
+      expect(screen.getByTestId(`cred-${name}`)).toHaveAttribute("type", "password")
+    }
+    // Each field has its own show/hide button.
+    await user.click(screen.getAllByRole("button", { name: "Show value" })[3])
+    expect(screen.getByTestId("cred-NOTION_DATABASE_ID")).toHaveAttribute("type", "text")
+    expect(screen.getByTestId("cred-NOTION_API_KEY")).toHaveAttribute("type", "password")
     await user.click(screen.getByTestId("wizard-primary"))
 
     await waitFor(() => {
@@ -141,6 +149,7 @@ describe("Wizard re-run mode", () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }))
     assignMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
     vi.stubGlobal("location", { ...window.location, assign: assignMock })
@@ -270,6 +279,7 @@ describe("Wizard skip setup (#544)", () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 200 }))
     assignMock.mockReset()
     vi.stubGlobal("fetch", fetchMock)
     vi.stubGlobal("location", { ...window.location, assign: assignMock })
@@ -390,6 +400,7 @@ describe("Wizard skip setup (#544)", () => {
   it("can't be started during the Step 4 test run", async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(JSON.stringify({ auth_mode: "cli" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response("{}", { status: 200 })) // time zone
       .mockResolvedValueOnce(new Response("{}", { status: 200 }))
       .mockReturnValueOnce(new Promise<Response>(() => {}))
     const user = userEvent.setup()

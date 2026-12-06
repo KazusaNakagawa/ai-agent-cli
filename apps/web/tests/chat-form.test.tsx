@@ -617,6 +617,34 @@ describe("ChatForm", () => {
     expect(sent.model).toBeUndefined()
   })
 
+  it("sends the target briefing's date to chat and to the Notion save (#635)", async () => {
+    on("/api/credentials", () =>
+      mockCreds({ NOTION_API_KEY: true, NOTION_DATABASE_ID: true }),
+    )
+    on("/api/chat/notion-import", () =>
+      new Response(JSON.stringify({ url: "https://www.notion.so/abc" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    )
+    const user = userEvent.setup()
+    renderChatForm({ briefingDate: "2020-01-02" })
+    // A target other than today is named, so it is not a surprise.
+    expect(screen.getByTestId("chat-input")).toHaveAttribute(
+      "placeholder",
+      "Ask about the 2020-01-02 briefing…",
+    )
+    await sendOneTurn(user)
+    await screen.findByTestId("notion-save-link")
+
+    const dateSentTo = (url: string) =>
+      JSON.parse(
+        (fetchMock.mock.calls.find(([u]) => u === url)![1] as RequestInit).body as string,
+      ).date
+    expect(dateSentTo("/api/chat")).toBe("2020-01-02")
+    expect(dateSentTo("/api/chat/notion-import")).toBe("2020-01-02")
+  })
+
   it("auto-saves each answer exactly once", async () => {
     on("/api/credentials", () =>
       mockCreds({ NOTION_API_KEY: true, NOTION_DATABASE_ID: true }),

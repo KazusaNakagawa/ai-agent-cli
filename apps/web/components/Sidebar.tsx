@@ -120,7 +120,7 @@ export function Sidebar() {
           onClick={toggle}
           aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          data-tip={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           data-testid="sidebar-toggle"
           className="rounded-md p-1 text-sm text-muted-foreground transition-colors hover:bg-accent/50"
         >
@@ -138,7 +138,7 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                title={item.label}
+                data-tip={item.label}
                 aria-label={item.label}
                 data-sidebar-row
                 data-testid={`nav-${item.href.slice(1)}`}
