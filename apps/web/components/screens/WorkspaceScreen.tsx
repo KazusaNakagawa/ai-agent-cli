@@ -203,7 +203,7 @@ export function WorkspaceScreen() {
             blobUrl !== null ? (
               <iframe
                 src={blobUrl}
-                title={path}
+                data-tip={path}
                 className="h-full w-full border-0"
                 data-testid="workspace-pdf"
               />

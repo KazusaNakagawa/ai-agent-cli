@@ -108,7 +108,7 @@ export function MonitorStackedChart({ byDate, metric, colorMap }: Props) {
                 // distinguishable under color-vision deficiency.
                 className="flex min-w-0 flex-1 flex-col-reverse gap-y-0.5 overflow-hidden rounded-t"
                 style={{ height: `${(dayTotals[i] / niceMax) * 100}%` }}
-                title={buildBarTooltip(day, metric)}
+                data-tip={buildBarTooltip(day, metric)}
               >
                 {day.models.map((m) => {
                   const value = monitorMetricValue(m, metric)
@@ -143,7 +143,7 @@ export function MonitorStackedChart({ byDate, metric, colorMap }: Props) {
               <span
                 data-testid="monitor-stack-date-label"
                 className="block origin-top-right -rotate-45 whitespace-nowrap text-right text-[10px] tabular-nums text-muted-foreground"
-                title={day.date}
+                data-tip={day.date}
               >
                 {formatDateTick(day.date)}
               </span>

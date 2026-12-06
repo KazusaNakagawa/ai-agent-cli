@@ -203,7 +203,7 @@ export function FileTree() {
       >
         <FolderIcon className="h-4 w-4" />
         {root !== null ? (
-          <span className="truncate" title={rootName ?? undefined}>
+          <span className="truncate" data-tip={rootName ?? undefined}>
             {rootName}
           </span>
         ) : (
@@ -236,7 +236,7 @@ export function FileTree() {
           <button
             type="button"
             onClick={() => setExpandGen((g) => g + 1)}
-            title="Expand all"
+            data-tip="Expand all"
             aria-label="Expand all"
             data-testid="workspace-expand-all"
             className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -246,7 +246,7 @@ export function FileTree() {
           <button
             type="button"
             onClick={() => setCollapseGen((g) => g + 1)}
-            title="Collapse all"
+            data-tip="Collapse all"
             aria-label="Collapse all"
             data-testid="workspace-collapse-all"
             className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
