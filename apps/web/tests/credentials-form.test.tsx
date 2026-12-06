@@ -65,7 +65,7 @@ describe("CredentialsForm", () => {
     // The file entry can be removed from here.
     await waitFor(() => expect(screen.getByTestId("delete-DISCORD_TOKEN")).toBeEnabled())
     expect(screen.getByTestId("source-env-DISCORD_TOKEN")).toHaveAttribute(
-      "title",
+      "data-tip",
       "Stored as plain text in /data/.env.",
     )
     expect(screen.getByTestId("credential-storage")).toHaveTextContent(

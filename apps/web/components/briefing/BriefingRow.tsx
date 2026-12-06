@@ -29,7 +29,7 @@ export function BriefingRow({ file, selected, onOpen, onHover }: BriefingRowProp
         selected ? "bg-accent font-medium text-accent-foreground" : "hover:bg-accent/50",
       )}
     >
-      <td className="max-w-[160px] truncate px-3 py-2" title={file.name}>
+      <td className="max-w-[160px] truncate px-3 py-2" data-tip={file.name}>
         {file.name}
       </td>
       <td className="px-3 py-2">{briefingTypeLabel(file.type)}</td>

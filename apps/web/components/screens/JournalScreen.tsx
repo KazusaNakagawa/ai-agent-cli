@@ -244,7 +244,7 @@ export function JournalScreen() {
                 </a>
               ) : (
                 selectedMeta && (
-                  <span title="Syncs automatically once NOTION_DATABASE_ID_JOURNAL is configured">
+                  <span data-tip="Syncs automatically once NOTION_DATABASE_ID_JOURNAL is configured">
                     Not synced to Notion
                   </span>
                 )

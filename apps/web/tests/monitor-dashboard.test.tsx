@@ -215,11 +215,11 @@ describe("MonitorDashboard project paths", () => {
 
     const list = await screen.findByTestId("monitor-by-project")
     const named = within(list).getByText("~/work/english_learn_app")
-    expect(named).toHaveAttribute("title", "/Users/someone/work/english_learn_app")
+    expect(named).toHaveAttribute("data-tip", "/Users/someone/work/english_learn_app")
     expect(within(list).queryByText("-Users-someone-work-english-learn-app")).toBeNull()
 
     // A project whose transcripts carried no cwd still renders, via its key.
     const fallback = within(list).getByText("proj-b")
-    expect(fallback).toHaveAttribute("title", "proj-b")
+    expect(fallback).toHaveAttribute("data-tip", "proj-b")
   })
 })

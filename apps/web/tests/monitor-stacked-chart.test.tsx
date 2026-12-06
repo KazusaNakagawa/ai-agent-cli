@@ -59,9 +59,9 @@ describe("MonitorStackedChart", () => {
     render(<MonitorStackedChart byDate={[DAY]} metric="cost_usd" colorMap={colorMap} />)
 
     const bar = screen.getByTestId("monitor-stack-bar")
-    expect(bar).toHaveAttribute("title", buildBarTooltip(DAY, "cost_usd"))
+    expect(bar).toHaveAttribute("data-tip", buildBarTooltip(DAY, "cost_usd"))
     for (const segment of screen.getAllByTestId("monitor-stack-segment")) {
-      expect(segment).not.toHaveAttribute("title")
+      expect(segment).not.toHaveAttribute("data-tip")
     }
   })
 })

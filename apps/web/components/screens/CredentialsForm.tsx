@@ -145,7 +145,7 @@ export function CredentialsForm({ initial }: Props) {
                 {sources[f.name] === "env" && (
                   <Badge
                     variant="outline"
-                    title={
+                    data-tip={
                       filePath
                         ? `Stored as plain text in ${filePath}.`
                         : "Read from .env or the shell, not the OS keychain. Set it here, then remove it from .env."
