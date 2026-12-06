@@ -223,6 +223,15 @@ steps[]: { id, status, duration_ms, error, skip_reason, approved_at }
 - `resume` は記録から `results` を復元して `StepContext` を組み立て、`status="done"` の記録があるステップは**再実行しない**
 - 承認ステップを持たないワークフロー（briefing を含む）はこの制約を受けず、`results` は従来どおりメモリ内のみ
 
+**実装上の取り決め**（#456）
+
+- 端末で `n`（または Enter、EOF）と答えると `status="rejected"` で止まり、そのステップは実行されない。終了コードは 0。
+- 非対話環境では `status="awaiting_approval"` と `pending_step` を記録して終了する。この書き込みだけは厳格で、失敗すれば例外にする（記録が消えるとランごと失われるため）。先行ステップの戻り値が JSON にできないときは、そのステップ id を挙げた `ApprovalError` になる。
+- `bin/workflow.sh resume <run_id>` の実行自体が、止まっていたステップの承認になる。再開後に別の承認ステップがあれば、通常のランと同じく改めて確認する。`--approve-all` はそれも通す。
+- 再開はロックを取り、ガードは再評価しない。記録にすでに結果があるステップ（`done` / `skipped` / best-effort で失敗）は再実行しない。
+- `results` を記録に含めるのは `awaiting_approval` の間だけで、完了すると記録から消える。
+- 承認の記録は `approved_at`（ステップごと）。`dry_run` は承認ステップを通らない。`preamble` のステップに `approval` は付けられない。
+
 briefing には承認ステップが無いため、パイロットでは骨格を作って通すだけになる。実際に使われるのは後続の業務プロセスから。
 
 ### 7. briefing の移植
