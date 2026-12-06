@@ -207,7 +207,14 @@ def _split_label_colon(line: str) -> list[str]:
     if m.group(2):
         # A numbered item keeps its number: it carries the order ("two ways: 1. ... 2. ...").
         label = f"{m.group(2)}. {label}"
-    content = re.sub(r"^\*+\s*|\s*\*+$", "", m.group(4).strip())
+    # Drop a leading "**" run (and the space after it) and a trailing one.
+    # String methods, not a regex: "\s*\*+$" backtracks polynomially on a long
+    # run of "*" (CodeQL py/polynomial-redos).
+    content = m.group(4).strip()
+    if content.startswith("*"):
+        content = content.lstrip("*").lstrip()
+    if content.endswith("*"):
+        content = content.rstrip("*").rstrip()
     return [f"**{label}**", content]
 
 

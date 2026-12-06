@@ -356,3 +356,13 @@ def test_shorter_fence_does_not_close_a_longer_one():
 
     assert [b["type"] for b in blocks] == ["code"]
     assert blocks[0]["code"]["rich_text"][0]["text"]["content"] == "a\n```\nb"
+
+
+def test_label_content_with_a_long_asterisk_run_converts_quickly():
+    """No polynomial backtracking on a run of "*" after the label (CodeQL)."""
+    import time
+
+    start = time.monotonic()
+    blocks = _markdown_to_blocks("- **ラベル：** " + "*" * 50_000 + " x" + " " * 50_000)
+    assert time.monotonic() - start < 1.0
+    assert _texts(blocks[0]) == "ラベル"
