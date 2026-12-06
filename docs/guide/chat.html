@@ -50,12 +50,12 @@
   <tbody>
     <tr><td><span class="ui">+</span></td><td>画像を添付します。チャートのスクリーンショットなどを見せて質問できます。入力欄へのドラッグ＆ドロップや貼り付けでも添付できます</td></tr>
     <tr><td>マイク</td><td>音声で入力します（日本語。Chrome / Edge で使えます）</td></tr>
-    <tr><td><span class="ui">過去ブリーフィングを検索</span></td><td>選んでいる日付だけでなく、過去のブリーフィング全体から関連する部分を探して回答に使います。下の注意を参照してください</td></tr>
+    <tr><td><span class="ui">過去ブリーフィングを検索</span></td><td>選んでいる日付だけでなく、過去のブリーフィング全体から関連する部分を探して回答に使います。探し方は環境によって違います（下の説明）</td></tr>
   </tbody>
 </table></div>
-<div class="callout callout--warn">
-  <span class="callout__title">過去ブリーフィングの検索にはローカル LLM が必要です。</span>
-  この機能は、Ollama と Chroma で作った過去ブリーフィングの索引を使います。ローカル LLM モードを用意していない環境でチェックを入れると、検索が使えないというエラーになります。セットアップはリポジトリの <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/features/local-llm.md">local-llm.md</a> を参照してください。
+<div class="callout">
+  <span class="callout__title">過去ブリーフィングの検索は、Ollama がなくても使えます。</span>
+  ローカル LLM モード（Ollama と Chroma）を用意していれば、過去ブリーフィングの索引から意味の近い部分を探します。用意していない環境（Docker を含む）では、Claude が過去のブリーフィングのファイルを日付や言葉で直接探して答えます。この場合は言葉の一致で探すので、言い回しが違うと見つからないことがあります。日付をはっきり書くと見つかりやすくなります。Claude が読めるのはブリーフィングのフォルダの中だけです。ローカル LLM モードのセットアップはリポジトリの <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/features/local-llm.md">local-llm.md</a> を参照してください。
 </div>
 
 <h2 id="notion">回答を Notion に追記する</h2>
