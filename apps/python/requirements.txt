@@ -170,7 +170,7 @@ lxml==6.1.1
     #   justext
     #   lxml-html-clean
     #   trafilatura
-lxml-html-clean==0.4.5
+lxml-html-clean==0.4.7
     # via lxml
 markdown-it-py==4.0.0
     # via rich
