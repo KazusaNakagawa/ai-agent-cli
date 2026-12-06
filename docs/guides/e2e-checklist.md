@@ -41,7 +41,7 @@ message, when it is missing. Run the "when missing" check with it absent.
 | Dependency | Used by | Clone | npx | Docker | Required behavior when missing |
 |---|---|---|---|---|---|
 | Claude CLI login | every model call | ✓ | ✓ | ✓ (login inside the container) | Auth screen says "not logged in"; runs fail with that message |
-| Ollama + `bge-m3` | Q&A "search past briefings", briefing indexing, Obsidian vault context, `bin/local_llm.sh` | ✓ if installed | ✓ if installed | L (not in the image) | Indexing and vault context log a warning and continue; a chat with "search past briefings" must say Ollama is unavailable |
+| Ollama + `bge-m3` | Q&A "search past briefings", briefing indexing, Obsidian vault context, `bin/local_llm.sh` | ✓ if installed | ✓ if installed | L (not in the image) | Indexing and vault context log a warning and continue; "search past briefings" falls back to Claude reading the briefing files (#679) |
 | OS keychain | Credentials screen | ✓ | ✓ | L (falls back to `/data/.env`) | Credentials are saved to `.env` from the screen |
 | Notion API key + database ID | briefing page, Journal sync, "Save to Notion" | ✓ | ✓ | ✓ | Briefing still writes the local file; a warning says Notion was skipped |
 | Discord bot token + channel | briefing notification | ✓ | ✓ | ✓ | Briefing completes; a warning says Discord was skipped |
@@ -77,7 +77,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 **Q&A chat**
 - [ ] Question about today's briefing streams an answer (all ✓)
 - [ ] Image attachment (paste, drop and picker) is answered (all ✓)
-- [ ] "Search past briefings" ticked: answer uses older briefings (Clone/npx ✓ with Ollama) — without Ollama, the message names Ollama (Docker L)
+- [ ] "Search past briefings" ticked, asking about an older date: the answer cites that `briefing_YYYY-MM-DD.md`, with Ollama and without it (all ✓)
 - [ ] Obsidian vault context used when configured; without Ollama the chat still answers (Clone/npx ✓ / Docker L)
 - [ ] "Save to Notion" creates the page and the local copy (all ✓)
 - [ ] Reload during an answer, then return: the answer resumes (all ✓)
