@@ -188,13 +188,13 @@ def _split_label_colon(line: str) -> list[str]:
     """Split a "label：content" line into two lines. Return unchanged if it does not match.
 
     Example: "- **AI・クラウド：**強い。..." → ["**AI・クラウド：**", "強い。..."]
-    - Strip the list prefix (- / *).
+    - Strip the list prefix (- / *); a numbered prefix ("1. ") stays on the label.
     - Strip existing ** markers before re-adding them (prevents double **).
     """
     m = NOTION_LABEL_COLON_RE.match(line.rstrip())
     if not m:
         return [line]
-    label_part = m.group(2)
+    label_part = m.group(3)
     if label_part.count("[") != label_part.count("]"):
         # The colon sits inside an unclosed Markdown link label
         # (e.g. "- [heading:body](url)"); splitting here would tear the link in two.
@@ -204,8 +204,22 @@ def _split_label_colon(line: str) -> list[str]:
     label = label_part.rstrip("\uFF1A:").strip("* ")
     if not label:
         return [line]
-    content = re.sub(r"^\*+\s*|\s*\*+$", "", m.group(3).strip())
+    if m.group(2):
+        # A numbered item keeps its number: it carries the order ("two ways: 1. ... 2. ...").
+        label = f"{m.group(2)}. {label}"
+    content = re.sub(r"^\*+\s*|\s*\*+$", "", m.group(4).strip())
     return [f"**{label}**", content]
+
+
+# A fence is 3+ backticks or tildes. Markdown that itself holds ``` fences is
+# wrapped in a longer one (````markdown ... ````), so the length matters.
+_FENCE_OPEN_RE = re.compile(r"^\s*(`{3,}|~{3,})([^`]*)$")
+
+
+def _closes_fence(line: str, marker: str) -> bool:
+    """True when ``line`` closes a fence opened with ``marker``: same character, at least as long."""
+    stripped = line.strip()
+    return len(stripped) >= len(marker) and stripped == marker[0] * len(stripped)
 
 
 def markdown_to_notion_blocks(markdown: str) -> list[dict]:
@@ -225,14 +239,15 @@ def markdown_to_notion_blocks(markdown: str) -> list[dict]:
     while i < len(raw_lines):
         line = raw_lines[i]
 
-        fence = re.match(r"^\s*```([^`]*)$", line)
+        fence = _FENCE_OPEN_RE.match(line)
         if fence:
+            marker = fence.group(1)
             i += 1
             code_lines = []
-            while i < len(raw_lines) and raw_lines[i].strip() != "```":
+            while i < len(raw_lines) and not _closes_fence(raw_lines[i], marker):
                 code_lines.append(raw_lines[i])
                 i += 1
-            blocks.append(_code_block(fence.group(1), code_lines))
+            blocks.append(_code_block(fence.group(2), code_lines))
             i += 1
             continue
 
