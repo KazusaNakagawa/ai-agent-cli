@@ -56,7 +56,6 @@ export function LogView({ content }: { content: string }) {
     >
       {content.split("\n").map((line, i) => (
         // Log lines have no stable identity; index is fine for a static view.
-        // eslint-disable-next-line react/no-array-index-key
         <LogLine key={i} line={line} />
       ))}
     </pre>
