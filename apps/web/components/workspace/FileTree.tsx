@@ -59,7 +59,6 @@ function DirNode({
   useEffect(() => {
     if (signal.collapseGen === 0) return
     setOpen(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signal.collapseGen])
 
   return (
