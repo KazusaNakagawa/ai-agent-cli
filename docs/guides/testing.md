@@ -49,7 +49,7 @@ cd apps/web
 npm test              # vitest run — component and store unit tests
 npm run test:watch    # vitest in watch mode
 npm run test:e2e      # playwright (e2e/) — boots its own FastAPI + Next.js
-npm run lint          # next lint
+npm run lint          # eslint (flat config: eslint.config.mjs)
 ```
 
 The Playwright config launches both servers itself with `HOME` pointed at a
