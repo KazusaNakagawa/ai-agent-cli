@@ -128,7 +128,7 @@ Put only the services you want the container to post to in it.
 
 | Item | Expected in the container | Verified |
 |---|---|---|
-| Briefing run (incl. WebSearch) | works with the container's login | yes (with the earlier copied login) |
+| Briefing run (incl. WebSearch) | works with the container's login | yes (2026-12-07) |
 | Q&A chat | works with the container's login | yes |
 | Chat attachments | stored under `/data/input` | yes (image) |
 | Journal | stored under `/data/output`; brainstorm works with the container's login | yes |
@@ -153,7 +153,9 @@ Checked on macOS (arm64) with Rancher Desktop, with a real Claude login:
 - A login made inside the container with `claude auth login` answers calls, renews itself
   after a forced expiry, and leaves the host `claude` working (see below).
 - Q&A and Journal chat, each with an image attachment, succeed with the container's own
-  login. A briefing run has only been checked with the earlier copied login.
+  login.
+- A full briefing run (generation, chart, Notion delivery) succeeds with the container's
+  own login, and `ANTHROPIC_API_KEY` is absent from the container env (2026-12-07).
 
 Checked earlier in a Linux sandbox with a Docker daemon (image built from this `Dockerfile` with
 three substitutions, listed below; run with the capability set `compose.yaml` had at the time):
