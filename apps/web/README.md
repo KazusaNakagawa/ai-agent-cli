@@ -10,7 +10,7 @@ npm install
 npm run dev      # next dev — http://localhost:3000
 npm run build    # production build (also runs type-check)
 npm run start    # serve the production build
-npm run lint     # next lint
+npm run lint     # eslint app components lib
 npm run test     # vitest run (one-off)
 npm run test:watch
 npm run test:e2e # playwright — e2e smoke gate (uses ports 3000 / 8000)
