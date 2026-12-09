@@ -207,6 +207,7 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
                     <Input
                       value={row.ticker}
                       onChange={(e) => updateRow(idx, { ticker: e.target.value.toUpperCase() })}
+                      onBlur={(e) => updateRow(idx, { ticker: normTicker(e.target.value) })}
                       aria-label={`Ticker ${idx + 1}`}
                       data-testid={`policy-ticker-${idx}`}
                     />

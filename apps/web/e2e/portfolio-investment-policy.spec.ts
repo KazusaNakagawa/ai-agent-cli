@@ -32,8 +32,10 @@ test("a policy can be created, flagged, rejected with the field named, and clear
 
   // Create: one held name with an overdue review date, one name not held.
   await page.getByTestId("policy-add-holding").click()
-  await page.getByTestId("policy-ticker-0").fill("acme")
+  await page.getByTestId("policy-ticker-0").fill(" acme ")
   await page.getByTestId("policy-thesis-0").fill("Contract growth continues")
+  // Leaving the field normalizes the ticker the same way the save payload does.
+  await expect(page.getByTestId("policy-ticker-0")).toHaveValue("ACME")
   await page.getByTestId("policy-sell-when-0").fill("Growth stalls for 2 quarters\nMargin collapses")
   await page.getByTestId("policy-review-by-0").fill("2020-01-31")
   await page.getByTestId("policy-add-holding").click()
