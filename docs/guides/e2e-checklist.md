@@ -93,6 +93,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 **Config and other screens**
 - [ ] Config: edit and save `briefing.json`; first-run seed from the example (all ✓)
 - [ ] Portfolio, Watch sectors, Geopolitical screens load and save (all ✓)
+- [ ] Portfolio → Investment policy: create, edit and clear the policy; an invalid value names the field and leaves the file unchanged; the saved file is `0600`; with no file the screen shows an empty editor and nothing else changes (all ✓)
 - [ ] Monitor shows usage for this environment's own `~/.claude` (Clone/npx ✓ / Docker L)
 - [ ] Export downloads the zip (all ✓)
 - [ ] Archive the chat history (all ✓)

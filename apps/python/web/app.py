@@ -11,6 +11,7 @@ from web.routers import (
     credentials,
     export,
     health,
+    investment_policy,
     journal,
     run,
     state,
@@ -31,3 +32,4 @@ app.include_router(briefing.router, prefix="/api")
 app.include_router(archive.router, prefix="/api")
 app.include_router(journal.router, prefix="/api")
 app.include_router(export.router, prefix="/api")
+app.include_router(investment_policy.router, prefix="/api")

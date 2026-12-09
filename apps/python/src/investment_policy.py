@@ -6,7 +6,8 @@ Kept apart from ``briefing.json`` (system / watch-list config edited through
 rewritten), because these rules change on their own cadence and must not be
 lost when either of those is regenerated.
 
-The file is optional and hand-edited: when it is absent every consumer keeps
+The file is optional and edited by hand or from the Portfolio screen
+(``/api/investment-policy``): when it is absent every consumer keeps
 its previous behavior. A file that exists but is invalid fails loudly at load,
 naming the offending field, like ``briefing.json`` does — a silently ignored
 sell condition is worse than a failed run.

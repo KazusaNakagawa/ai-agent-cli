@@ -40,6 +40,17 @@
 </ul>
 <p>銘柄コードは yfinance で株価を取得できる形式で書きます（米国株はティッカーをそのまま、東証は <code>XXXX.T</code> のように 4 桁のコードの末尾に <code>.T</code> を付けます）。</p>
 
+<h3 id="investment-policy">Investment policy — 保有理由と売却条件</h3>
+<p>Portfolio 画面の下半分で、<code>investment_policy.json</code> を編集できます。銘柄ごとの保有理由と売却条件、為替の判断ライン、配分上限を書いておくと、次のブリーフィングと <code>bin/portfolio.sh</code> がそれを使います。項目の意味は <a href="configuration.html#investment-policy">investment_policy.json の項目</a>を参照してください。使わなければ何も変わりません。</p>
+<ul>
+  <li><span class="ui">+ Add holding</span> で銘柄を追加し、<span class="ui">Ticker</span>・<span class="ui">Why you hold it</span>・<span class="ui">Review by</span> と、<span class="ui">Sell when</span>（1 行に 1 条件）を入力します。空の行は保存されません。</li>
+  <li>上の <span class="ui">Tickers</span> に無い銘柄には「Not in portfolio tickers」、見直し期限を過ぎた銘柄には「Review date has passed」と表示されます。前者はブリーフィングでは無視されます。</li>
+  <li><span class="ui">FX levels</span> と <span class="ui">Allocation limits</span> は空欄にすると未設定になります（配分上限は組み込みの既定値を使います）。比率は 0〜1 で書きます。</li>
+  <li><span class="ui">Save policy</span> で保存します。不正な値（売却条件が空、ドル買い増しラインが介入警戒ライン以上、比率が 1 を超えるなど）は保存されず、該当する欄の下に理由が出ます。ファイルは書き換わりません。</li>
+  <li><span class="ui">Clear policy</span> をもう一度押して確定すると、ファイルが削除され、ポリシーなしの動作に戻ります。</li>
+</ul>
+<p>画面から保存すると、手で書いた <code>_comment</code> キーは消えます。説明を残したいときは、ファイルを直接編集してください。</p>
+
 <h2 id="watch-sectors">Watch Sectors — まとめて見るセクター</h2>
 <p>Claude にまとめて分析させたい<strong>銘柄のグループ</strong>を、セクター単位で登録します。保有していない銘柄も入れられるので、業界全体の動きを追うのに使います。<strong>少なくとも 1 つは必要</strong>です。</p>
 <figure>
