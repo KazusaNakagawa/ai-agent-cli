@@ -14,7 +14,7 @@ $geopolitical
 $watch_events
 
 ## 株価（前日比）
-$stocks
+$stocks$policy
 
 ## 取得済み記事（事実の根拠。ここに無い情報は書かない）
 $context

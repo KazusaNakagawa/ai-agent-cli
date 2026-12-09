@@ -23,6 +23,7 @@ _LOOSE_BITS = 0o077
 PERSONAL_CONFIG_FILES = (
     "briefing.json",
     "holdings.json",
+    "investment_policy.json",
     "money_rules.json",
     "self_agent_profile.md",
 )

@@ -7,6 +7,7 @@ from pathlib import Path
 from .models import HOLDINGS_PATH, OUTPUT_DIR, HoldingsError, load_holdings
 from .render import render_snapshot
 from .valuation import FX_FALLBACK, build_snapshot
+from src.investment_policy import InvestmentPolicyError, load_policy
 from src.private_files import write_private_text
 
 
@@ -34,7 +35,11 @@ def main(argv: list[str] | None = None) -> None:
         # The message is written for a person at a terminal; a traceback here
         # would only bury it.
         raise SystemExit(str(exc)) from exc
-    text = render_snapshot(build_snapshot(holdings, fx=args.fx))
+    try:
+        policy = load_policy()
+    except InvestmentPolicyError as exc:
+        raise SystemExit(str(exc)) from exc
+    text = render_snapshot(build_snapshot(holdings, fx=args.fx), policy)
 
     if args.stdout:
         print(text)

@@ -13,6 +13,7 @@ from __future__ import annotations
 from src.config import BriefingConfig
 from src.generator.briefing import join_safe
 from src.generator.prompt import render
+from src.investment_policy import holdings_policy_block
 
 from .cluster import (
     TOP_NEWS_CLUSTER_LIMIT,
@@ -103,6 +104,7 @@ def build_section_insight_prompt(
         today=today,
         themes=themes,
         prior_text=prior_text,
+        policy=holdings_policy_block(cfg.portfolio.tickers),
     )
 
 
