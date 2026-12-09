@@ -1,0 +1,26 @@
+{
+  "_comment": "自分の投資判断ルール。このファイルが無ければブリーフィングとポートフォリオスナップショットは従来どおり動く。未知のキーや不正な値は読み込み時にエラーになる（説明用の _comment キーだけは無視される）。",
+  "holdings": [
+    {
+      "_comment": "ticker は briefing.json の portfolio.tickers（ブリーフィング）と holdings.json（スナップショット）に照合する。大文字小文字・前後の空白は無視。保有していない銘柄の行は警告を出して無視される。",
+      "ticker": "ACME",
+      "thesis": "Government contract growth continues",
+      "sell_when": [
+        "Government contract growth stalls for 2 quarters"
+      ],
+      "review_by": "2027-03-31"
+    }
+  ],
+  "fx": {
+    "_comment": "symbol は briefing.json の fx.pairs[].symbol と同じ yfinance 表記。usd_add_on_below は intervention_watch より小さくする。target_usd_share_max は 0〜1（スナップショットで実際の外貨比率と比べる）。",
+    "symbol": "JPY=X",
+    "intervention_watch": 160,
+    "usd_add_on_below": 150,
+    "target_usd_share_max": 0.9
+  },
+  "allocation": {
+    "_comment": "資産全体に対する比率（0〜1）。省略したキーは組み込みの既定値（高リスク枠 0.15 / 1銘柄 0.05）を使う。",
+    "high_risk_bucket_max": 0.15,
+    "single_high_risk_max": 0.05
+  }
+}

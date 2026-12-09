@@ -27,6 +27,7 @@ from src.generator.briefing import (
     load_briefing_few_shot,
 )
 from src.generator.prompt import render
+from src.investment_policy import holdings_policy_block
 from src.logger import get_logger
 from src.notifier.local_md import write_md_file
 from src.usage_logger import log_usage
@@ -79,6 +80,7 @@ def build_api_prompts(
     stocks: str,
     few_shot: str,
     context_block: str,
+    policy: str = "",
 ) -> tuple[str, str]:
     """Build the main + sectors prompts from the API templates (no WebSearch)."""
     main_prompt = render(
@@ -90,6 +92,7 @@ def build_api_prompts(
         stocks=stocks,
         few_shot=few_shot,
         context=context_block,
+        policy=policy,
     )
     sectors_prompt = render(
         "briefing_sectors_api",
@@ -162,6 +165,7 @@ def run_briefing_api(config: BriefingConfig, client) -> str:
         stocks=stocks,
         few_shot=load_briefing_few_shot(),
         context_block=context_block,
+        policy=holdings_policy_block(config.portfolio.tickers),
     )
 
     main_text = _gen_and_log(client, "メイン分析(API)", main_prompt)

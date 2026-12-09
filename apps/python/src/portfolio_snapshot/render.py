@@ -5,6 +5,7 @@ Reads a ``Snapshot`` and returns text; it never fetches or computes valuations.
 from __future__ import annotations
 
 from src.config import get_fx_scenario_rates
+from src.investment_policy import InvestmentPolicy, fx_level_verdict
 
 from .models import (
     HIGH_RISK_BUCKET,
@@ -13,6 +14,7 @@ from .models import (
     Valued,
     bucket_label,
 )
+from .valuation import FX_SYMBOL
 
 # Yen-strengthening levels to price the portfolio against, used when
 # briefing.json is absent or has no fx.scenario_rates.
@@ -179,25 +181,69 @@ def _render_buckets(s: Snapshot) -> list[str]:
     return lines
 
 
-def _render_rules(s: Snapshot) -> list[str]:
-    """Pass/fail against the allocation rules earlier analyses set."""
+def _allocation_limits(policy: InvestmentPolicy | None) -> tuple[float, float]:
+    """(high-risk sleeve max, single high-risk name max), per key from the policy."""
+    alloc = policy.allocation if policy else None
+    bucket_max = alloc.high_risk_bucket_max if alloc else None
+    single_max = alloc.single_high_risk_max if alloc else None
+    return (
+        HIGH_RISK_BUCKET_MAX if bucket_max is None else bucket_max,
+        SINGLE_HIGH_RISK_MAX if single_max is None else single_max,
+    )
+
+
+def _render_fx_policy(s: Snapshot, policy: InvestmentPolicy | None) -> list[str]:
+    """The owner's FX levels and USD-share ceiling, judged on this snapshot (#699)."""
+    fx = policy.fx if policy else None
+    if fx is None:
+        return []
+    lines = []
+    if fx.intervention_watch is not None or fx.usd_add_on_below is not None:
+        if fx.symbol == FX_SYMBOL:
+            lines.append(f"- USD/JPY {fx_level_verdict(fx, s.fx)}")
+        else:
+            # The snapshot only knows USD/JPY; judging another pair's levels
+            # against it would print a confident, meaningless verdict.
+            lines.append(
+                f"- 為替の判断ライン: fx.symbol {fx.symbol} はスナップショットの USD/JPY "
+                f"({FX_SYMBOL}) と異なるため判定しません"
+            )
+    if fx.target_usd_share_max is not None:
+        # s.weight() returns a percentage (0-100); the config stores a 0-1 share.
+        share_pct = s.weight(s.foreign_jpy) or 0
+        max_pct = fx.target_usd_share_max * 100
+        lines.append(
+            f"- 外貨比率 **{share_pct:.1f}%**（目標上限 {max_pct:.0f}% 以内）"
+            f" → {'OK' if share_pct <= max_pct else '超過'}"
+        )
+    return lines
+
+
+def _render_rules(s: Snapshot, policy: InvestmentPolicy | None = None) -> list[str]:
+    """Pass/fail against the allocation rules earlier analyses set.
+
+    Limits come from investment_policy.json when it sets them (#699), else the
+    built-in constants, so a snapshot without the file reads as before.
+    """
     lines = ["", "## ルール判定", ""]
     if not s.total_jpy:
         return lines + ["- 株数が未入力のため判定できません。holdings.json を埋めてください。"]
 
+    bucket_max, single_max = _allocation_limits(policy)
     buckets = s.by_bucket()
     high_risk = s.weight(buckets.get(HIGH_RISK_BUCKET, 0)) or 0
     lines.append(
-        f"- 高リスク枠 **{high_risk:.1f}%**（ガイド {HIGH_RISK_BUCKET_MAX:.0%} 以内）"
-        f" → {'OK' if high_risk <= HIGH_RISK_BUCKET_MAX * 100 else '超過'}"
+        f"- 高リスク枠 **{high_risk:.1f}%**（ガイド {bucket_max:.0%} 以内）"
+        f" → {'OK' if high_risk <= bucket_max * 100 else '超過'}"
     )
     for v in s.valued:
         if v.position.bucket == HIGH_RISK_BUCKET and v.value_jpy is not None:
             w = s.weight(v.value_jpy) or 0
             lines.append(
-                f"  - {v.position.ticker} {w:.1f}%（1銘柄 {SINGLE_HIGH_RISK_MAX:.0%} 以内）"
-                f" → {'OK' if w <= SINGLE_HIGH_RISK_MAX * 100 else '超過'}"
+                f"  - {v.position.ticker} {w:.1f}%（1銘柄 {single_max:.0%} 以内）"
+                f" → {'OK' if w <= single_max * 100 else '超過'}"
             )
+    lines += _render_fx_policy(s, policy)
 
     # Single-name concentration, summed across accounts. Index funds are
     # diversified by construction, so the rule applies to individual names only.
@@ -228,14 +274,14 @@ def _render_rules(s: Snapshot) -> list[str]:
     return lines
 
 
-def render_snapshot(s: Snapshot) -> str:
+def render_snapshot(s: Snapshot, policy: InvestmentPolicy | None = None) -> str:
     sections = (
         _render_header(s)
         + _render_positions(s)
         + _render_ticker_totals(s)
         + _render_fx_exposure(s)
         + _render_buckets(s)
-        + _render_rules(s)
+        + _render_rules(s, policy)
         + ["", "---", "", "※ 価格は yfinance の直近値。取得単価・現金は holdings.json の入力値。"]
     )
     return "\n".join(sections) + "\n"

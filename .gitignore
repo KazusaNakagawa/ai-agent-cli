@@ -7,6 +7,7 @@
 data/**
 briefing.json
 holdings.json
+investment_policy.json
 money_rules.json
 self_agent_profile.md
 skills-lock.json

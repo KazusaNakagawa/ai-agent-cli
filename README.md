@@ -52,6 +52,7 @@ apps/python/
   src/claude_runner.py            # Shared claude CLI helper (subprocess + WebSearch)
   web/                            # FastAPI backend for the Web UI (localhost + bearer token)
   config/briefing.json            # Portfolio, watch sectors, geopolitical risks
+  config/investment_policy.json   # Optional: your sell theses, FX levels, allocation limits
 
 apps/web/                         # Next.js UI — briefing viewer, chat, journal, usage monitor
 packages/brief-lens/              # `npx brief-lens` launcher — bootstraps ~/.brief-lens, runs API + Web UI
@@ -187,7 +188,7 @@ Thin wrappers that `exec` into `apps/python/bin/`. Each targets a specific task:
 | `self_agent.sh` | Turn judgment-log entries into a persona profile and post it to Notion |
 | `briefing_api.sh` | Generate a briefing via the API entry point |
 | `chart.sh` | `chart.sh price` renders a price comparison for the portfolio (`--tickers` overrides, `--period` defaults to `3mo`) into `apps/python/output/charts/`. The daily briefing renders the same chart over 1y and attaches it to the Discord message |
-| `portfolio.sh` | Render a portfolio snapshot (weights, look-through FX exposure, allocation-rule checks) from `config/holdings.json` |
+| `portfolio.sh` | Render a portfolio snapshot (weights, look-through FX exposure, allocation-rule checks) from `config/holdings.json`. The optional `config/investment_policy.json` overrides the allocation limits and adds verdicts against your FX levels and USD-share ceiling; the daily briefing also reads its per-holding sell conditions (see `investment_policy.json.example`) |
 | `money.sh` | Import bank statement CSVs and report monthly cash flow — `import` / `report` / `review` / `prune` (imported CSVs are deleted 3 days after import; re-download from the bank if needed); see [household-finance.md](docs/ideas/household-finance.md) |
 | `gen_wordset.sh` | Generate word-set JSON (Stage 1) |
 | `evaluate.sh` | Run the briefing evaluation pipeline |

@@ -662,3 +662,90 @@ class TestBuildSnapshot:
         ):
             s = build_snapshot(holdings, fx=FX)
         assert s.equity_jpy == 2 * 500 * FX
+
+
+class TestPolicyRules:
+    """Allocation limits and FX verdicts from investment_policy.json (#699)."""
+
+    def _high_risk_snapshot(self):
+        # MU is 20% of the total, so it is over the 15% / 5% built-in limits.
+        return _snapshot(
+            [Position(ticker="MU", shares=1, bucket="high_risk"), Position(ticker="MSFT", shares=4)],
+            quotes={"MU": _quote("MU", 100), "MSFT": _quote("MSFT", 100)},
+        )
+
+    def _rules(self, s, policy):
+        return render_snapshot(s, policy).split("## ルール判定")[1]
+
+    def test_allocation_limits_come_from_the_policy(self):
+        from src.investment_policy import AllocationPolicy, InvestmentPolicy
+        policy = InvestmentPolicy(allocation=AllocationPolicy(
+            high_risk_bucket_max=0.25, single_high_risk_max=0.20))
+        rules = self._rules(self._high_risk_snapshot(), policy)
+        assert "高リスク枠 **20.0%**（ガイド 25% 以内） → OK" in rules
+        assert "MU 20.0%（1銘柄 20% 以内） → OK" in rules
+
+    def test_unset_allocation_key_keeps_the_built_in_limit(self):
+        from src.investment_policy import AllocationPolicy, InvestmentPolicy
+        policy = InvestmentPolicy(allocation=AllocationPolicy(high_risk_bucket_max=0.25))
+        rules = self._rules(self._high_risk_snapshot(), policy)
+        assert "（ガイド 25% 以内）" in rules
+        assert "MU 20.0%（1銘柄 5% 以内） → 超過" in rules
+
+    def test_no_policy_matches_the_default_output(self):
+        s = self._high_risk_snapshot()
+        assert render_snapshot(s, None) == render_snapshot(s)
+
+    def _fx_policy(self, **fx):
+        from src.investment_policy import FxPolicy, InvestmentPolicy
+        return InvestmentPolicy(fx=FxPolicy(symbol=fx.pop("symbol", "JPY=X"), **fx))
+
+    def test_fx_levels_judged_against_the_snapshot_rate(self):
+        # FX is 150 in these snapshots.
+        rules = self._rules(self._high_risk_snapshot(),
+                            self._fx_policy(intervention_watch=160, usd_add_on_below=150))
+        assert "USD/JPY ドル買い増しライン 150 以下に到達（現在 150.00）" in rules
+
+    def test_fx_levels_for_another_pair_are_not_judged(self):
+        rules = self._rules(self._high_risk_snapshot(),
+                            self._fx_policy(symbol="EURJPY=X", intervention_watch=170))
+        assert "EURJPY=X" in rules
+        assert "判定しません" in rules
+        assert "介入警戒ライン" not in rules
+
+    def test_usd_share_over_target_is_flagged(self):
+        # Everything is USD, so the foreign share is 100%.
+        rules = self._rules(self._high_risk_snapshot(), self._fx_policy(target_usd_share_max=0.9))
+        assert "外貨比率 **100.0%**（目標上限 90% 以内） → 超過" in rules
+
+    def test_usd_share_at_target_passes(self):
+        rules = self._rules(self._high_risk_snapshot(), self._fx_policy(target_usd_share_max=1.0))
+        assert "外貨比率 **100.0%**（目標上限 100% 以内） → OK" in rules
+
+
+class TestCliPolicy:
+    def _holdings_file(self, tmp_path):
+        return TestCli()._holdings_file(tmp_path)
+
+    def _run(self, tmp_path, capsys):
+        with patch("src.portfolio_snapshot.valuation.fetch_stock_quotes",
+                   return_value={"MSFT": _quote("MSFT", 100)}):
+            main(["--stdout", "--holdings", str(self._holdings_file(tmp_path)), "--fx", "150"])
+        return capsys.readouterr().out
+
+    def test_policy_file_is_applied(self, tmp_path, monkeypatch, capsys):
+        from src import investment_policy as ip
+        path = tmp_path / "investment_policy.json"
+        path.write_text(json.dumps({"fx": {"symbol": "JPY=X", "target_usd_share_max": 0.5}}),
+                        encoding="utf-8")
+        monkeypatch.setenv(ip.POLICY_PATH_ENV, str(path))
+        assert "目標上限 50% 以内" in self._run(tmp_path, capsys)
+
+    def test_invalid_policy_exits_with_the_field(self, tmp_path, monkeypatch):
+        from src import investment_policy as ip
+        path = tmp_path / "investment_policy.json"
+        path.write_text(json.dumps({"allocation": {"high_risk_bucket_max": 2}}), encoding="utf-8")
+        monkeypatch.setenv(ip.POLICY_PATH_ENV, str(path))
+        with pytest.raises(SystemExit) as excinfo:
+            main(["--stdout", "--holdings", str(self._holdings_file(tmp_path)), "--fx", "150"])
+        assert "allocation.high_risk_bucket_max" in str(excinfo.value)

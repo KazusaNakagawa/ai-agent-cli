@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>設定ファイル — brief-lens ガイド</title>
-<meta name="description" content="briefing.json の項目、環境変数、認証情報の優先順位のリファレンス。">
+<meta name="description" content="briefing.json と investment_policy.json の項目、環境変数、認証情報の優先順位のリファレンス。">
 <script>
 (function () {
   var saved = null;
@@ -101,12 +101,55 @@
   <thead><tr><th>ファイル</th><th>用途</th></tr></thead>
   <tbody>
     <tr><td><code>config/holdings.json</code></td><td><code>bin/portfolio.sh</code> が読む保有ポジション</td></tr>
+    <tr><td><code>config/investment_policy.json</code></td><td>任意。銘柄ごとの保有理由と売却条件（ブリーフィングの「自分への示唆」が参照）、為替の判断ライン、配分上限（<code>bin/portfolio.sh</code> が判定）。無ければ従来どおり動きます。項目は<a href="#investment-policy">下の表</a>を参照</td></tr>
     <tr><td><code>config/money_rules.json</code></td><td><code>bin/money.sh</code> が使う取引の分類・振替ルール</td></tr>
     <tr><td><code>config/self_agent_profile.md</code></td><td><code>bin/self_agent.sh</code> が更新するペルソナのプロファイル</td></tr>
     <tr><td><code>apps/python/prompts/briefing_*.md</code></td><td>ブリーフィングのプロンプトのテンプレート（本文・保有銘柄・セクターなど、セクションごとに分かれています）</td></tr>
   </tbody>
 </table></div>
 <p>個人のデータを含むファイルは Git にコミットしません。リポジトリには、形式を示す <code>.example</code> だけがあります。</p>
+
+<h2 id="investment-policy">investment_policy.json の項目</h2>
+<p>自分の投資判断のルールを書く任意のファイルです。<code>briefing.json</code> と同じフォルダーに置きます（npx 版は <code>~/.brief-lens/config/</code>、clone した環境は <code>apps/python/config/</code>）。テンプレートは <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/apps/python/config/investment_policy.json.example">investment_policy.json.example</a> です。</p>
+<p>ファイルが無ければ、ブリーフィングもスナップショットも従来どおり動きます。ファイルがあって中身が不正なとき（未知のキー、範囲外の値、JSON の誤り）は、読み込み時にエラーになり、メッセージに問題の項目名が出ます。説明用の <code>_comment</code> キーだけはどの階層でも無視されます。</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>キー</th><th>内容</th><th>使われる場所</th></tr></thead>
+  <tbody>
+    <tr><td><code>holdings[].ticker</code></td><td>銘柄コード。大文字小文字と前後の空白は区別しません。同じ銘柄を 2 回書くとエラー。保有していない銘柄の行は警告を出して無視されます</td><td>ブリーフィング（<code>portfolio.tickers</code> と照合）</td></tr>
+    <tr><td><code>holdings[].thesis</code></td><td>保有理由。必須</td><td>ブリーフィング</td></tr>
+    <tr><td><code>holdings[].sell_when</code></td><td>売却条件の一覧。1 つ以上必要。今日のニュースが条件に触れると、その銘柄の示唆で該当する条件が名指しされます</td><td>ブリーフィング</td></tr>
+    <tr><td><code>holdings[].review_by</code></td><td>任意。保有理由を見直す期限（<code>YYYY-MM-DD</code>）。期限を過ぎると見直しを促します</td><td>ブリーフィング</td></tr>
+    <tr><td><code>fx.symbol</code></td><td>判定する通貨ペア。<code>briefing.json</code> の <code>fx.pairs[].symbol</code> と同じ表記（例: <code>JPY=X</code>）。一致するペアが無いと判定は出ません。スナップショットは USD/JPY（<code>JPY=X</code>）だけを判定します</td><td>ブリーフィング、<code>bin/portfolio.sh</code></td></tr>
+    <tr><td><code>fx.intervention_watch</code></td><td>任意。介入警戒ライン。この値以上で「到達」と判定します</td><td>ブリーフィング、<code>bin/portfolio.sh</code></td></tr>
+    <tr><td><code>fx.usd_add_on_below</code></td><td>任意。ドル買い増しライン。この値以下で「到達」と判定します。<code>intervention_watch</code> より小さくする必要があります</td><td>ブリーフィング、<code>bin/portfolio.sh</code></td></tr>
+    <tr><td><code>fx.target_usd_share_max</code></td><td>任意。外貨比率の上限（0〜1）。実際の外貨比率と比べて OK / 超過 を出します</td><td><code>bin/portfolio.sh</code></td></tr>
+    <tr><td><code>allocation.high_risk_bucket_max</code></td><td>任意。高リスク枠の上限（資産全体に対する比率 0〜1）。省略すると既定値 0.15</td><td><code>bin/portfolio.sh</code></td></tr>
+    <tr><td><code>allocation.single_high_risk_max</code></td><td>任意。高リスク銘柄 1 つあたりの上限（0〜1）。省略すると既定値 0.05</td><td><code>bin/portfolio.sh</code></td></tr>
+  </tbody>
+</table></div>
+
+<h3 id="investment-policy-example">例</h3>
+<pre><code>{
+  "holdings": [
+    {
+      "ticker": "AAA",
+      "thesis": "官公庁向け契約の伸びが続く",
+      "sell_when": ["官公庁向け契約の伸びが 2 四半期続けて止まる"],
+      "review_by": "2027-03-31"
+    }
+  ],
+  "fx": {
+    "symbol": "JPY=X",
+    "intervention_watch": 160,
+    "usd_add_on_below": 150,
+    "target_usd_share_max": 0.9
+  },
+  "allocation": {
+    "high_risk_bucket_max": 0.15,
+    "single_high_risk_max": 0.05
+  }
+}</code></pre>
+<p><code>AAA</code> は説明用の架空の銘柄コードです。<code>holdings</code>・<code>fx</code>・<code>allocation</code> はどれも省略できます。</p>
 
 </main>
 </div>
