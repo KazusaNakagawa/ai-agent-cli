@@ -8,7 +8,8 @@ import { PATHS } from "./e2e/paths"
 // Per-run isolation strategy: FastAPI stores state.json + session-token under
 // `Path.home() / ".ai-agent"`, so launching it with HOME pointed at a
 // throwaway tmp dir keeps `~/.ai-agent` untouched. `BRIEFING_CONFIG_PATH`
-// does the same for briefing.json.
+// does the same for briefing.json, and `INVESTMENT_POLICY_PATH` for
+// investment_policy.json.
 //
 // The seed (wipe tmp HOME + generate matching tokens for FastAPI and the
 // Next.js proxy) lives HERE rather than in `globalSetup` for two reasons:
@@ -57,6 +58,7 @@ export default defineConfig({
       env: {
         HOME: PATHS.TMP_HOME,
         BRIEFING_CONFIG_PATH: PATHS.TMP_CONFIG_FILE,
+        INVESTMENT_POLICY_PATH: PATHS.TMP_POLICY_FILE,
         PYTHONUNBUFFERED: "1",
       },
     },

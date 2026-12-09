@@ -101,7 +101,7 @@
   <thead><tr><th>ファイル</th><th>用途</th></tr></thead>
   <tbody>
     <tr><td><code>config/holdings.json</code></td><td><code>bin/portfolio.sh</code> が読む保有ポジション</td></tr>
-    <tr><td><code>config/investment_policy.json</code></td><td>任意。銘柄ごとの保有理由と売却条件（ブリーフィングの「自分への示唆」が参照）、為替の判断ライン、配分上限（<code>bin/portfolio.sh</code> が判定）。無ければ従来どおり動きます。項目は<a href="#investment-policy">下の表</a>を参照</td></tr>
+    <tr><td><code>config/investment_policy.json</code></td><td>任意。銘柄ごとの保有理由と売却条件（ブリーフィングの「自分への示唆」が参照）、為替の判断ライン、配分上限（<code>bin/portfolio.sh</code> が判定）。無ければ従来どおり動きます。Portfolio 画面から編集できます。項目は<a href="#investment-policy">下の表</a>を参照</td></tr>
     <tr><td><code>config/money_rules.json</code></td><td><code>bin/money.sh</code> が使う取引の分類・振替ルール</td></tr>
     <tr><td><code>config/self_agent_profile.md</code></td><td><code>bin/self_agent.sh</code> が更新するペルソナのプロファイル</td></tr>
     <tr><td><code>apps/python/prompts/briefing_*.md</code></td><td>ブリーフィングのプロンプトのテンプレート（本文・保有銘柄・セクターなど、セクションごとに分かれています）</td></tr>
@@ -112,6 +112,7 @@
 <h2 id="investment-policy">investment_policy.json の項目</h2>
 <p>自分の投資判断のルールを書く任意のファイルです。<code>briefing.json</code> と同じフォルダーに置きます（npx 版は <code>~/.brief-lens/config/</code>、clone した環境は <code>apps/python/config/</code>）。テンプレートは <a href="https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/apps/python/config/investment_policy.json.example">investment_policy.json.example</a> です。</p>
 <p>ファイルが無ければ、ブリーフィングもスナップショットも従来どおり動きます。ファイルがあって中身が不正なとき（未知のキー、範囲外の値、JSON の誤り）は、読み込み時にエラーになり、メッセージに問題の項目名が出ます。説明用の <code>_comment</code> キーだけはどの階層でも無視されます。</p>
+<p>手で編集するほかに、Web UI の Portfolio 画面からも作成・編集・削除できます（<a href="lens.html#investment-policy">Investment policy</a>）。画面から保存したファイルの権限は <code>0600</code> になり、<code>_comment</code> キーは書き戻されません。</p>
 <div class="table-wrap"><table>
   <thead><tr><th>キー</th><th>内容</th><th>使われる場所</th></tr></thead>
   <tbody>
