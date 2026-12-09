@@ -351,7 +351,11 @@ def _main_prompt_holdings_parts(
     else:
         holdings_format = render("briefing_holdings_format_markdown")
         research = render("briefing_ticker_research_markdown", tickers=tickers)
-        guidance = render("briefing_holdings_guidance_markdown").rstrip("\n") + policy_block
+        guidance = render("briefing_holdings_guidance_markdown").rstrip("\n")
+        # Join explicitly rather than relying on the block's leading newlines.
+        block = policy_block.strip("\n")
+        if block:
+            guidance = f"{guidance}\n\n{block}"
     return {
         "ticker_research": research.rstrip("\n"),
         "holdings_guidance": guidance.rstrip("\n"),

@@ -209,10 +209,12 @@ def _render_fx_policy(s: Snapshot, policy: InvestmentPolicy | None) -> list[str]
                 f"({FX_SYMBOL}) と異なるため判定しません"
             )
     if fx.target_usd_share_max is not None:
-        share = s.weight(s.foreign_jpy) or 0
+        # s.weight() returns a percentage (0-100); the config stores a 0-1 share.
+        share_pct = s.weight(s.foreign_jpy) or 0
+        max_pct = fx.target_usd_share_max * 100
         lines.append(
-            f"- 外貨比率 **{share:.1f}%**（目標上限 {fx.target_usd_share_max:.0%} 以内）"
-            f" → {'OK' if share <= fx.target_usd_share_max * 100 else '超過'}"
+            f"- 外貨比率 **{share_pct:.1f}%**（目標上限 {max_pct:.0f}% 以内）"
+            f" → {'OK' if share_pct <= max_pct else '超過'}"
         )
     return lines
 
