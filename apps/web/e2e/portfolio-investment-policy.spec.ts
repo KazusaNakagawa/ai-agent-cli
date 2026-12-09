@@ -7,6 +7,9 @@ import { PATHS } from "./paths"
 // The editor on the Portfolio screen writes investment_policy.json through
 // /api/investment-policy (#702). The API runs with INVESTMENT_POLICY_PATH
 // pointed at the throwaway HOME, so the developer's real file is never read.
+// Specs share one backend and run in file-name order; this one sets
+// onboarded=true, so its name must sort after onboarding-and-run.spec.ts,
+// whose first test needs a fresh, not-yet-onboarded home.
 test.describe.configure({ mode: "serial" })
 
 const config = {
