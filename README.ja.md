@@ -52,6 +52,7 @@ apps/python/
   src/claude_runner.py            # claude CLI 共通ヘルパー（subprocess + WebSearch）
   web/                            # Web UI 用 FastAPI バックエンド（localhost + Bearer トークン）
   config/briefing.json            # ポートフォリオ、ウォッチセクター、地政学リスク
+  config/investment_policy.json   # 任意: 自分の売却条件・為替の判断ライン・配分上限
 
 apps/web/                         # Next.js UI — ブリーフィング閲覧、チャット、ジャーナル、使用量モニター
 packages/brief-lens/              # `npx brief-lens` ランチャー — ~/.brief-lens を準備し API と Web UI を起動
@@ -187,7 +188,7 @@ cd apps/python
 | `self_agent.sh` | 判断ログをペルソナプロファイル化して Notion へ投稿 |
 | `briefing_api.sh` | API エントリポイント経由でブリーフィングを生成 |
 | `chart.sh` | `chart.sh price` で保有銘柄の株価比較チャートを `apps/python/output/charts/` へ生成（`--tickers` で銘柄指定、`--period` の既定は `3mo`）。日次ブリーフィングは同じチャートを1年で生成し Discord メッセージに添付する |
-| `portfolio.sh` | `config/holdings.json` からポートフォリオ・スナップショット（構成比、ルックスルーの為替エクスポージャー、配分ルール検査）を生成 |
+| `portfolio.sh` | `config/holdings.json` からポートフォリオ・スナップショット（構成比、ルックスルーの為替エクスポージャー、配分ルール検査）を生成。任意の `config/investment_policy.json` があれば配分上限をその値で判定し、為替の判断ラインと外貨比率の上限も判定する。日次ブリーフィングも同じファイルの銘柄ごとの売却条件を読む（書式は `investment_policy.json.example`） |
 | `money.sh` | 銀行明細 CSV を取り込み、月次収支をレポート — `import` / `report` / `review` / `prune`（取り込んだ CSV は 3 日後に削除。必要なら銀行から再取得）。設計は [household-finance.md](docs/ideas/household-finance.md) |
 | `gen_wordset.sh` | ワードセット JSON の生成（Stage 1） |
 | `evaluate.sh` | ブリーフィング評価パイプラインの実行 |

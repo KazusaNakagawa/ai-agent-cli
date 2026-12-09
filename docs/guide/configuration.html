@@ -101,6 +101,7 @@
   <thead><tr><th>ファイル</th><th>用途</th></tr></thead>
   <tbody>
     <tr><td><code>config/holdings.json</code></td><td><code>bin/portfolio.sh</code> が読む保有ポジション</td></tr>
+    <tr><td><code>config/investment_policy.json</code></td><td>任意。銘柄ごとの保有理由と売却条件（ブリーフィングの「自分への示唆」が参照）、為替の判断ライン、配分上限（<code>bin/portfolio.sh</code> が判定）。無ければ従来どおり動きます</td></tr>
     <tr><td><code>config/money_rules.json</code></td><td><code>bin/money.sh</code> が使う取引の分類・振替ルール</td></tr>
     <tr><td><code>config/self_agent_profile.md</code></td><td><code>bin/self_agent.sh</code> が更新するペルソナのプロファイル</td></tr>
     <tr><td><code>apps/python/prompts/briefing_*.md</code></td><td>ブリーフィングのプロンプトのテンプレート（本文・保有銘柄・セクターなど、セクションごとに分かれています）</td></tr>

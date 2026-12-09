@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import yfinance as yf
 
+from src.investment_policy import fx_level_verdict, load_policy
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -42,6 +43,8 @@ class FxQuote:
     ma200_dev_pct: float | None
     band_low: float | None = None
     band_high: float | None = None
+    # yfinance symbol, matched against investment_policy.json fx.symbol (#699).
+    symbol: str = ""
 
 
 def _closes(symbol: str) -> list[float]:
@@ -96,6 +99,7 @@ def fetch_fx_quote(symbol: str, label: str, band_low: float | None = None,
         ma200_dev_pct=ma200_dev,
         band_low=band_low,
         band_high=band_high,
+        symbol=symbol,
     )
 
 
@@ -199,4 +203,30 @@ def fetch_fx_context(config) -> tuple[str, float | None]:
 
     usd_jpy = find_usd_jpy(quotes)
     block = format_fx_context(quotes, fx_config.usd_asset_share, fx_config.scenario_rates)
+    verdict = _policy_level_line(quotes)
+    if verdict:
+        block = f"{block}\n{verdict}"
     return block, (usd_jpy.change_pct if usd_jpy else None)
+
+
+def _policy_level_line(quotes: list[FxQuote]) -> str | None:
+    """The owner's FX action levels judged in code, so the model reports the
+    crossing rather than guessing it (#699). None without a policy or levels.
+
+    The verdict is appended after the rate lines; an unmatched symbol is
+    logged and skipped rather than judged against some other pair.
+    """
+    policy = load_policy()
+    if policy is None or policy.fx is None:
+        return None
+    fx = policy.fx
+    if fx.intervention_watch is None and fx.usd_add_on_below is None:
+        return None
+    quote = next((q for q in quotes if q.symbol == fx.symbol), None)
+    if quote is None:
+        logger.warning(
+            "investment_policy.json fx.symbol %r matches no fetched fx.pairs entry; "
+            "FX levels are not judged", fx.symbol,
+        )
+        return None
+    return f"- 判断ライン（本人設定）: {quote.label} {fx_level_verdict(fx, quote.rate)}"

@@ -8,6 +8,12 @@ from pathlib import Path
 # be set before src.config is imported, so it lives at the top of conftest.
 os.environ.setdefault("BRIEFING_CONFIG_PATH", str(Path(__file__).parent / "config" / "briefing.json"))
 
+# Never read the developer's real investment_policy.json: the "no policy file"
+# regression tests would otherwise see it. Points at a path that never exists;
+# tests that need a policy set the env var to their own tmp file. Forced, not
+# setdefault, so a developer's own setting cannot leak in.
+os.environ["INVESTMENT_POLICY_PATH"] = str(Path(__file__).parent / "config" / "investment_policy.absent.json")
+
 # Never touch the real OS Keychain from tests: on macOS a read prompts for the
 # login password and blocks the run (#548). The fail backend raises instead of
 # prompting, so a test that writes a credential without ``isolated_keyring``

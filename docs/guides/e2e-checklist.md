@@ -73,6 +73,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 - [ ] `bin/workflow.sh run daily` completes (Clone ✓ / npx — / Docker —)
 - [ ] Discord notification posted when configured; skipped with a warning when not (all ✓)
 - [ ] Speech audio produced when `speech.audio` is on (Clone/npx ✓ / Docker L)
+- [ ] With `config/investment_policy.json`, the holdings section names a sell condition when today's news touches it and the FX block shows the policy level verdict; without the file the briefing is unchanged (all ✓)
 
 **Q&A chat**
 - [ ] Question about today's briefing streams an answer (all ✓)

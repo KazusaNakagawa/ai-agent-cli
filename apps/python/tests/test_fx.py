@@ -217,3 +217,56 @@ class TestFetchFxContext:
             block, change = fetch_fx_context(config)
         assert "EUR/USD" in block
         assert change is None
+
+
+class TestPolicyLevels:
+    """FX levels from investment_policy.json (#699)."""
+
+    def _config(self, symbol="JPY=X"):
+        config = MagicMock()
+        config.fx = FxConfig(pairs=[FxPair(symbol=symbol, label="USD/JPY")])
+        return config
+
+    def _policy(self, tmp_path, monkeypatch, **fx):
+        import json
+
+        from src import investment_policy as ip
+        path = tmp_path / "investment_policy.json"
+        path.write_text(json.dumps({"fx": {"symbol": "JPY=X", **fx}}), encoding="utf-8")
+        monkeypatch.setenv(ip.POLICY_PATH_ENV, str(path))
+
+    def test_quote_carries_its_symbol(self):
+        with _patch_history([100.0, 110.0]):
+            assert fetch_fx_quote("JPY=X", "USD/JPY").symbol == "JPY=X"
+
+    def test_crossed_level_is_stated(self, tmp_path, monkeypatch):
+        self._policy(tmp_path, monkeypatch, intervention_watch=160, usd_add_on_below=150)
+        with _patch_history([150.0, 161.0]):
+            block, _ = fetch_fx_context(self._config())
+        assert "判断ライン（本人設定）" in block
+        assert "介入警戒ライン 160 に到達" in block
+
+    def test_no_level_crossed_is_stated(self, tmp_path, monkeypatch):
+        self._policy(tmp_path, monkeypatch, intervention_watch=160, usd_add_on_below=150)
+        with _patch_history([150.0, 155.0]):
+            block, _ = fetch_fx_context(self._config())
+        assert "判断ライン未到達" in block
+
+    def test_unmatched_symbol_skips_verdict_with_warning(self, tmp_path, monkeypatch, caplog):
+        self._policy(tmp_path, monkeypatch, intervention_watch=160)
+        with _patch_history([150.0, 161.0]):
+            block, _ = fetch_fx_context(self._config(symbol="EURJPY=X"))
+        assert "判断ライン" not in block
+        assert any("JPY=X" in r.getMessage() for r in caplog.records)
+
+    def test_share_only_policy_adds_nothing_to_briefing(self, tmp_path, monkeypatch):
+        # target_usd_share_max is judged in the snapshot, not the briefing.
+        self._policy(tmp_path, monkeypatch, target_usd_share_max=0.9)
+        with _patch_history([150.0, 161.0]):
+            block, _ = fetch_fx_context(self._config())
+        assert "判断ライン" not in block
+
+    def test_no_policy_file_leaves_block_unchanged(self):
+        with _patch_history([150.0, 161.0]):
+            block, _ = fetch_fx_context(self._config())
+        assert "判断ライン" not in block

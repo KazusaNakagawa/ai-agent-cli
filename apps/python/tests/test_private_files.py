@@ -149,3 +149,21 @@ def test_warn_loose_permissions_survives_path_vanishing_after_check(tmp_path, mo
     assert found == [loose]
     assert calls["n"] == 1, "one stat per path"
     assert str(loose) in caplog.text
+
+
+def test_loose_investment_policy_triggers_the_startup_warning(tmp_path, monkeypatch, caplog):
+    # #699: the hand-edited policy holds personal sell theses, so a 0644 copy
+    # must be named by the same startup check as holdings.json.
+    config = tmp_path / "config"
+    config.mkdir()
+    policy = config / "investment_policy.json"
+    policy.write_text("{}")
+    policy.chmod(0o644)
+    monkeypatch.setattr(private_files.paths, "CONFIG_DIR", config)
+    monkeypatch.setattr(private_files.paths, "DATA_HOME", tmp_path)
+    monkeypatch.setattr(private_files.paths, "INPUT_DIR", tmp_path / "input")
+    monkeypatch.setattr(private_files.paths, "OUTPUT_DIR", tmp_path / "output")
+    with caplog.at_level(logging.WARNING, logger=private_files.logger.name):
+        found = private_files.warn_loose_permissions()
+    assert policy in found
+    assert str(policy) in caplog.text

@@ -40,6 +40,7 @@ from src.generator.briefscript_schema import (
     sectors_json_schema,
 )
 from src.generator.prompt import render
+from src.investment_policy import holdings_policy_block
 from src.logger import get_logger
 from src.prompt_safety import neutralize_user_text
 
@@ -297,7 +298,10 @@ def _generate_validated(prompt: str, label: str, timeout: int, schema: dict, par
 def generate_holdings(stocks: str, config: BriefingConfig) -> HoldingsSection:
     """Generate the holdings section as validated BriefScript."""
     tickers = _holding_tickers(config)
-    prompt = render("briefing_holdings", tickers=join_safe(tickers, sep=", "), stocks=stocks)
+    prompt = render(
+        "briefing_holdings", tickers=join_safe(tickers, sep=", "), stocks=stocks,
+        policy=holdings_policy_block(tickers),
+    )
     return _generate_validated(
         prompt, "保有銘柄示唆", TIMEOUT_BRIEFING_HOLDINGS, holdings_json_schema(tickers),
         lambda data: parse_holdings_section(data, holdings=tickers),
@@ -324,13 +328,18 @@ def generate_main_section(prompt: str, config: BriefingConfig) -> MainSection:
 _FEW_SHOT_HOLDINGS_NOTE = "（保有銘柄ごとの示唆は別の処理が書く）"
 
 
-def _main_prompt_holdings_parts(tickers: str, briefscript: bool) -> dict[str, str]:
+def _main_prompt_holdings_parts(
+    tickers: str, briefscript: bool, policy_block: str = ""
+) -> dict[str, str]:
     """Prompt pieces that differ between the two holdings modes.
 
     With BriefScript the holdings are researched and written by their own call,
     so the main analysis is told to skip both — that is the duplicate spend
     #511 removes. The few-shot's holdings body is swapped for a note, or the
     example would keep modelling the old section.
+
+    ``policy_block`` (the owner's sell theses, #699) joins the guidance only in
+    Markdown mode; in BriefScript mode the holdings call carries it instead.
     """
     # Literal template names only (see test_prompt's render call-site guard).
     few_shot = load_briefing_few_shot()
@@ -342,7 +351,7 @@ def _main_prompt_holdings_parts(tickers: str, briefscript: bool) -> dict[str, st
     else:
         holdings_format = render("briefing_holdings_format_markdown")
         research = render("briefing_ticker_research_markdown", tickers=tickers)
-        guidance = render("briefing_holdings_guidance_markdown")
+        guidance = render("briefing_holdings_guidance_markdown").rstrip("\n") + policy_block
     return {
         "ticker_research": research.rstrip("\n"),
         "holdings_guidance": guidance.rstrip("\n"),
@@ -398,7 +407,10 @@ def generate_briefing_document(
         watch_events=build_watch_events_context(config),
         stocks=stocks,
         fx=fx or "(為替の取得なし。為替セクションは省略してよい)",
-        **_main_prompt_holdings_parts(tickers, briefscript=briefscript),
+        **_main_prompt_holdings_parts(
+            tickers, briefscript=briefscript,
+            policy_block="" if briefscript else holdings_policy_block(_holding_tickers(config)),
+        ),
     )
     with ThreadPoolExecutor(max_workers=3) as executor:
         if briefscript:
