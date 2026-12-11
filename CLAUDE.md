@@ -21,6 +21,7 @@ uv pip compile requirements.in --universal --python-version 3.11 -o requirements
 # From repo root
 bin/workflow.sh run daily   # Daily briefing, the weekly recap on its day, the chat archive, the input prune, then the model-rate check
 bin/chat.sh                 # Launch chat session
+bin/cleanup.sh              # List caches, builds and old intermediates; --apply deletes them
 ```
 
 ## Key Implementation Notes
