@@ -46,7 +46,7 @@ keyring.set_keyring(_fail_keyring.Keyring())
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from src import claude_rates, credentials, journal_store, state as state_mod, weekly_recap_state
+from src import claude_rates, claude_runner, credentials, journal_store, state as state_mod, weekly_recap_state
 from src.workflow import lock as workflow_lock
 from src.workflow import record as workflow_record
 from web import auth
@@ -74,6 +74,12 @@ def reset_unpriced_warnings():
     across this suite and scripts/tests/.
     """
     claude_rates.reset_unpriced_warnings()
+
+
+@pytest.fixture(autouse=True)
+def isolated_partial_output(monkeypatch, tmp_path):
+    """Keep salvaged text from simulated claude failures out of the real output/partial."""
+    monkeypatch.setattr(claude_runner, "PARTIAL_OUTPUT_DIR", tmp_path / "partial")
 
 
 @pytest.fixture

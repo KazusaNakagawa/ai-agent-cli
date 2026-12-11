@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -38,6 +39,13 @@ _READER_JOIN_TIMEOUT_SEC = 5
 # The count is always logged in full; only the quoted messages are capped, so a
 # storm of identical 529s can't produce a multi-kilobyte log line.
 _API_ERRORS_LOGGED_MAX = 5
+
+# One-line CLI error messages, which carry no model output worth salvaging.
+# ``.`` does not cross newlines, so real text followed by an error still counts
+# as salvageable.
+_ERROR_ONLY_TEXT = re.compile(
+    r"(?:API Error:|You['’]ve hit your |Failed to authenticate).*"
+)
 
 
 @dataclass
@@ -217,7 +225,7 @@ def _save_partial_output(label: str, raw_output: str | None) -> None:
     save must not mask the caller's original error.
     """
     text = _extract_partial_text(raw_output)
-    if text is None:
+    if text is None or _ERROR_ONLY_TEXT.fullmatch(text):
         return
     safe_label = label.replace("/", "_").strip() or "unknown"
     # Microseconds keep two runs failing in the same second from overwriting
