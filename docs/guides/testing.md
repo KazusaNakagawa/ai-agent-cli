@@ -1,5 +1,24 @@
 # Testing
 
+## Quality gate
+
+`bin/quality-gate.sh` runs every local check in one command and stops at the
+first failure, printing one line: the stage, how it failed and how to fix it.
+The exit code is the verdict (0 passed, 1 a stage failed, 2 bad usage).
+
+```bash
+bin/quality-gate.sh fast   # escape-hatch check, Ruff, ESLint, pytest, Vitest
+bin/quality-gate.sh full   # fast + next build + npm run test:e2e:isolated
+```
+
+The escape-hatch check (`apps/python/src/escape_hatches.py`) reads only the
+lines the branch adds since its merge-base with `origin/dev` (set
+`QUALITY_GATE_BASE` for another base), including uncommitted and untracked
+source files (`.py`, `.ts`, `.js` and their variants). It flags `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error`,
+`eslint-disable*` and `nosemgrep` without a `-- <reason>` after the marker,
+any `.only(` on a test, a skipped test without a reason, and a non-zero
+`retries:` in a Playwright config.
+
 ## Python (`apps/python`)
 
 ```bash
