@@ -202,6 +202,8 @@ cd apps/python
 ## テスト
 
 ```bash
+bin/quality-gate.sh fast               # Ruff・ESLint・pytest・Vitest と逃げ道チェック。判定は exit code
+bin/quality-gate.sh full               # fast + next build + 隔離 Playwright e2e
 cd apps/python && .venv/bin/pytest -v   # 1,644 ケース / 101 ファイル
 cd apps/web && npm test                 # vitest（ユニット + コンポーネント）
 cd apps/web && npm run test:e2e         # Playwright

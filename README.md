@@ -202,6 +202,8 @@ Thin wrappers that `exec` into `apps/python/bin/`. Each targets a specific task:
 ## Tests
 
 ```bash
+bin/quality-gate.sh fast               # Ruff, ESLint, pytest, Vitest + escape-hatch check; exit code is the verdict
+bin/quality-gate.sh full               # fast + next build + isolated Playwright e2e
 cd apps/python && .venv/bin/pytest -v   # 1,644 cases / 101 files
 cd apps/web && npm test                 # vitest (unit + component)
 cd apps/web && npm run test:e2e         # Playwright
