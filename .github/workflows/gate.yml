@@ -1,0 +1,51 @@
+name: gate
+
+# Keeps the quality gate from being loosened by the change it judges (#706):
+#   - escape hatches: lines this PR adds that switch a check off without a
+#     reason (src/escape_hatches.py, the same check `bin/quality-gate.sh fast`
+#     runs locally)
+#   - protected paths: a PR that touches e2e specs, workflows, the gate's own
+#     files or test fixtures must carry the `gate-change` label
+# Not path-filtered, so the `gate` context is always reported. The label
+# events re-run it, so adding the label turns it green without a new push.
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Both checks use the standard library only, so no dependency install.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+
+      # Values reach the scripts through env, not ${{ }} in the shell body:
+      # label names are user-controlled text (script-injection surface).
+      - name: Escape hatches
+        working-directory: apps/python
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python -m src.escape_hatches --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA"
+
+      - name: Protected paths need the gate-change label
+        if: ${{ !cancelled() }}
+        working-directory: apps/python
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: python -m src.protected_paths --repo "$GITHUB_WORKSPACE" --base "$BASE_SHA" --labels-json "$LABELS"

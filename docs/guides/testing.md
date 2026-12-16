@@ -19,6 +19,16 @@ source files (`.py`, `.ts`, `.js` and their variants). It flags `@ts-ignore` / `
 any `.only(` on a test, a skipped test without a reason, and a non-zero
 `retries:` in a Playwright config.
 
+On every PR, `.github/workflows/gate.yml` runs the same escape-hatch check
+against the PR's base, and `apps/python/src/protected_paths.py` fails the
+`gate` check when the PR touches the gate itself without the `gate-change`
+label. Protected: `apps/web/e2e/`, `apps/web/playwright.config.ts`,
+`.github/workflows/`, `.github/actions/`, `bin/quality-gate.sh`, the two
+checkers and their tests, `apps/python/tests/fixtures/` and
+`scripts/tests/fixtures/`. Put such changes in their own PR and label it;
+adding the label re-runs the check. `apps/python/tests/config/briefing.json`
+is deliberately not protected: every config schema change updates it.
+
 ## Python (`apps/python`)
 
 ```bash
