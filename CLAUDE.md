@@ -83,3 +83,5 @@ Commit format ([Conventional Commits](https://www.conventionalcommits.org/)):
 ```
 
 PR: title matches commit format (under 70 chars); body has bullet summary + test plan checklist.
+
+Gate changes go in their own PR with the `gate-change` label: e2e specs, workflows, `bin/quality-gate.sh`, the escape-hatch/protected-path checkers and test fixtures (full list: `apps/python/src/protected_paths.py`). Without the label the `gate` check fails. Never loosen a test or check in the same PR as the change it judges.
