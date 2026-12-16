@@ -75,6 +75,13 @@ The Playwright config launches both servers itself with `HOME` pointed at a
 throwaway tmp dir, so `~/.ai-agent` (state.json, session token) and the personal
 `briefing.json` are never touched by an e2e run.
 
+CI runs the same config, unchanged, in the `e2e` job of
+`.github/workflows/web.yml` (Chromium only, `retries: 0`). The job always
+starts so its `e2e` status is always reported, and runs the suite only when
+`apps/web/`, `apps/python/web/`, `apps/python/src/` or
+`apps/python/requirements.txt` changed. On failure the HTML report and traces
+are uploaded as the `playwright-report` artifact (kept 14 days).
+
 Per `CLAUDE.md`, screen changes are verified in a real browser via Playwright —
 reproduce the reported issue first, then confirm the fix removes it.
 
