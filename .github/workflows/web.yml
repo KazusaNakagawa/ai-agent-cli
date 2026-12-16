@@ -65,7 +65,9 @@ jobs:
   # its `e2e` context is always reported, and does real work only when the web
   # app or the Python code the API serves changed (#706).
   e2e:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is 26.04, which Playwright 1.60 cannot install
+    # Chromium's system deps for. Move it when Playwright supports the newer image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
