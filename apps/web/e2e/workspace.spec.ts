@@ -204,3 +204,8 @@ test("a binary with no viewer shows a notice instead of decoded bytes", async ({
   await expect(page.getByTestId("workspace-editor")).toHaveCount(0)
   await expect(page.getByTestId("workspace-save")).toHaveCount(0)
 })
+
+test("probe: deliberate failure to check artifact upload (#706)", async ({ page }) => {
+  await page.goto("/")
+  await expect(page.getByText("no-such-text-706")).toBeVisible({ timeout: 2_000 })
+})
