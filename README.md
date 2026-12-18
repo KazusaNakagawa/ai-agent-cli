@@ -61,7 +61,7 @@ packages/brief-lens/              # `npx brief-lens` launcher — bootstraps ~/.
 **Key design decisions**
 
 - No NewsAPI — Claude Code CLI's built-in WebSearch handles real-time search
-- No per-token Anthropic API billing — runs on the Claude Code CLI OAuth session, which requires an active paid Claude subscription (Pro/Max); the free plan cannot run this
+- Two ways to call Claude — an Anthropic API key (`api` mode), or your own Claude Code CLI login on a paid Claude plan (`cli` mode, Pro/Max; the free plan cannot run this). Either way the `claude` CLI runs unmodified and the app never handles the account login
 - Geopolitical → stock causality is baked into every daily output
 - Single choke point for LLM calls — every `claude` invocation goes through `src/claude_runner.py`, so auth mode, env handling, and retries have exactly one implementation
 
