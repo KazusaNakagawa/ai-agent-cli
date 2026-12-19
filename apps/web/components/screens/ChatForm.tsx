@@ -105,7 +105,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
   )
 
   const startTurn = useCallback(
-    (question: string, imagePaths: string[] = []) => {
+    (question: string, imagePaths: string[] = [], voice = false) => {
       setRetrying(false)
       retriedRef.current = false
       void chatJob.startJob({
@@ -113,6 +113,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
         date: briefingDate ?? today(),
         ...(imagePaths.length > 0 ? { image_paths: imagePaths } : {}),
         ...(searchHistory ? { search_history: true } : {}),
+        ...(voice ? { voice: true } : {}),
       })
     },
     [briefingDate, chatJob, searchHistory],
@@ -155,7 +156,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
     answer: chatJob.assistantContent,
     answering: busy,
     onUtterance: (text) => {
-      if (!busy) startTurn(text)
+      if (!busy) startTurn(text, [], true)
     },
     onBargeIn: () => cancel(false),
   })
@@ -191,6 +192,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
         date,
         searchHistory: retrySearchHistory,
         imagePaths: retryImagePaths = [],
+        voice: retryVoice,
       } = chatJob
       setRetrying(true)
       chatJob.reset()
@@ -200,6 +202,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
           date,
           ...(retryImagePaths.length > 0 ? { image_paths: retryImagePaths } : {}),
           ...(retrySearchHistory ? { search_history: true } : {}),
+          ...(retryVoice ? { voice: true } : {}),
         })
         .finally(() => {
           setRetrying(false)
@@ -214,6 +217,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
       error: chatJob.error,
       // The Notion save goes to the briefing that was asked about.
       date: chatJob.date || undefined,
+      ...(chatJob.voice ? { voice: true } : {}),
     }
     setMessages((prev) => [...prev, userMsg, assistantMsg])
     chatJob.reset()

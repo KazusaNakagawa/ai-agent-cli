@@ -1255,3 +1255,80 @@ async def test_chat_notion_import_404_when_the_briefing_page_is_missing(
     assert response.status_code == 404
     detail = response.json()["detail"]
     assert "no briefing page" in detail and "saved locally" in detail
+
+
+# ----- Voice conversation mode (#717) -----------------------------------
+
+
+async def test_post_chat_voice_tells_a_new_session_the_answer_is_read_aloud(
+    authed_client, briefing_setup, monkeypatch
+):
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    await authed_client.post(
+        "/api/chat", json={"date": "2026-05-30", "question": "Q?", "voice": True}
+    )
+
+    cmd, _ = factory.calls[0]
+    assert cmd.count("--append-system-prompt") == 1
+    prompt = cmd[cmd.index("--append-system-prompt") + 1]
+    assert "== test briefing ==" in prompt
+    assert "読み上げ" in prompt
+
+
+async def test_post_chat_voice_on_resume_sends_the_hint(authed_client, briefing_setup, monkeypatch):
+    (briefing_setup / ".sessions" / "2026-05-30").write_text("saved-uuid-xyz")
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    await authed_client.post(
+        "/api/chat", json={"date": "2026-05-30", "question": "Q?", "voice": True}
+    )
+
+    cmd, _ = factory.calls[0]
+    assert "--resume" in cmd
+    assert cmd.count("--append-system-prompt") == 1
+    assert "読み上げ" in cmd[cmd.index("--append-system-prompt") + 1]
+
+
+async def test_post_chat_voice_and_briefing_search_hints_share_one_prompt(
+    authed_client, briefing_setup, monkeypatch
+):
+    (briefing_setup / ".sessions" / "2026-05-30").write_text("saved-uuid-xyz")
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+    monkeypatch.setattr(
+        "web.routers.chat.retrieve_briefing_context", _retrieval_raising(_ollama_unavailable())
+    )
+
+    await authed_client.post(
+        "/api/chat",
+        json={"date": "2026-05-30", "question": "Q?", "search_history": True, "voice": True},
+    )
+
+    cmd, _ = factory.calls[0]
+    assert cmd.count("--append-system-prompt") == 1
+    prompt = cmd[cmd.index("--append-system-prompt") + 1]
+    assert "briefing_YYYY-MM-DD.md" in prompt
+    assert "読み上げ" in prompt
+
+
+async def test_post_chat_without_voice_sends_no_hint_on_resume(
+    authed_client, briefing_setup, monkeypatch
+):
+    (briefing_setup / ".sessions" / "2026-05-30").write_text("saved-uuid-xyz")
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    await authed_client.post("/api/chat", json={"date": "2026-05-30", "question": "Q?"})
+
+    cmd, _ = factory.calls[0]
+    assert "--append-system-prompt" not in cmd
+
+
+async def test_post_chat_rejects_a_non_boolean_voice(authed_client, briefing_setup):
+    response = await authed_client.post(
+        "/api/chat", json={"date": "2026-05-30", "question": "Q?", "voice": "maybe"}
+    )
+    assert response.status_code == 422

@@ -71,6 +71,9 @@ function openStream(chunk: string) {
 
 describe("ChatForm conversation mode", () => {
   const fetchMock = vi.fn()
+  // Per test: Notion credentials present, and whether the answer stream ends.
+  let notionReady = false
+  let streamEnds = false
   const spoken: string[] = []
   const synth = {
     speak: vi.fn((u: FakeUtterance) => spoken.push(u.text)),
@@ -80,16 +83,27 @@ describe("ChatForm conversation mode", () => {
 
   beforeEach(() => {
     FakeRecognition.instances = []
+    notionReady = false
+    streamEnds = false
     spoken.length = 0
     synth.cancel.mockClear()
     window.sessionStorage.clear()
     fetchMock.mockReset()
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (url === "/api/credentials") return new Response("{}", { status: 200 })
+      if (url === "/api/credentials") {
+        const creds = notionReady ? { NOTION_API_KEY: true, NOTION_DATABASE_ID: true } : {}
+        return new Response(JSON.stringify(creds), { status: 200 })
+      }
+      if (url === "/api/chat/notion-import") {
+        return new Response(JSON.stringify({ url: "https://www.notion.so/x", summary: "ok" }), { status: 200 })
+      }
       if (url === "/api/chat") {
         return new Response(JSON.stringify({ job_id: "job-1", status: "pending" }), { status: 202 })
       }
-      if (url === "/api/chat/job-1/stream") return openStream("最初の文。続き")(init)
+      if (url === "/api/chat/job-1/stream") {
+        if (!streamEnds) return openStream("最初の文。続き")(init)
+        return new Response(`data: 答えです。\n\nevent: done\ndata: {}\n\n`, { status: 200 })
+      }
       if (url === "/api/chat/job-1" && init?.method === "DELETE") {
         return new Response(null, { status: 204 })
       }
@@ -121,7 +135,7 @@ describe("ChatForm conversation mode", () => {
 
     await waitFor(() => expect(spoken).toEqual(["最初の文。"]))
     const post = fetchMock.mock.calls.find(([u]) => u === "/api/chat") as [string, RequestInit]
-    expect(JSON.parse(post[1].body as string).question).toBe("今日の相場は")
+    expect(JSON.parse(post[1].body as string)).toMatchObject({ question: "今日の相場は", voice: true })
     // The typed draft is left alone.
     expect(input.value).toBe("下書き")
 
@@ -133,6 +147,32 @@ describe("ChatForm conversation mode", () => {
     await waitFor(() => expect(screen.getByTestId("chat-cancelled")).toBeInTheDocument())
     // A barge-in does not put the interrupted question back in the box.
     expect(input.value).toBe("下書き")
+  })
+
+  it("does not auto-save spoken turns to Notion, but keeps the manual button", async () => {
+    notionReady = true
+    streamEnds = true
+    renderChatForm()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/credentials", expect.anything()))
+    fireEvent.click(screen.getByTestId("voice-mode-button"))
+    act(() => FakeRecognition.instances.at(-1)!.say("質問です", true))
+
+    await waitFor(() => expect(screen.getByTestId("chat-msg-assistant")).toHaveTextContent("答えです。"))
+    await waitFor(() => expect(screen.getByTestId("notion-save-button")).not.toBeDisabled())
+    expect(fetchMock.mock.calls.some(([u]) => u === "/api/chat/notion-import")).toBe(false)
+
+    fireEvent.click(screen.getByTestId("notion-save-button"))
+    await waitFor(() => expect(screen.getByTestId("notion-save-link")).toBeInTheDocument())
+  })
+
+  it("does not mark a typed question as voice", async () => {
+    streamEnds = true
+    renderChatForm()
+    fireEvent.change(screen.getByTestId("chat-input"), { target: { value: "typed" } })
+    fireEvent.click(screen.getByTestId("send-button"))
+    await waitFor(() => expect(screen.getByTestId("chat-msg-assistant")).toHaveTextContent("答えです。"))
+    const post = fetchMock.mock.calls.find(([u]) => u === "/api/chat") as [string, RequestInit]
+    expect(JSON.parse(post[1].body as string)).not.toHaveProperty("voice")
   })
 
   it("turns the dictation mic off when conversation mode starts, and vice versa", () => {

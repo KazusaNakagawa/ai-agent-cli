@@ -118,7 +118,8 @@ def build_cmd(
     itself when the retrieval index is unavailable. Unlike the excerpts it is
     sent on resume too, because the file tools are granted per turn. The CLI
     keeps only the last ``--append-system-prompt``, so it is folded into the
-    one system prompt rather than passed as a second flag.
+    one system prompt rather than passed as a second flag. The conversation-mode
+    hint (#717) is joined into the same string by the caller.
     """
     name = session_name_for(target_date)
 
