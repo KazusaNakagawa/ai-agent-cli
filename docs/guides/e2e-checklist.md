@@ -48,6 +48,7 @@ message, when it is missing. Run the "when missing" check with it absent.
 | macOS `say` | speech audio (`speech.audio`) | ✓ | ✓ | L | Briefing completes without audio |
 | `caffeinate`, launchd | scheduled runs, sleep guard | ✓ | — | L | — |
 | Chrome / Edge | voice input in Q&A and Journal | ✓ | ✓ | ✓ | Other browsers do not show the mic button |
+| Chrome / Edge (recognition + speech synthesis) | Q&A conversation mode (#717) | ✓ | ✓ | ✓ | Without either API the conversation-mode button is not shown; a denied mic shows an error under the chat and turns the mode off |
 
 ## Run sheet
 
@@ -83,6 +84,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 - [ ] "Save to Notion" creates the page and the local copy (all ✓)
 - [ ] Reload during an answer, then return: the answer resumes (all ✓)
 - [ ] Voice input in Chrome/Edge (all ✓)
+- [ ] Conversation mode in Chrome/Edge: a spoken question is sent, the answer is read aloud sentence by sentence, and speaking over it stops the audio and cancels the answer (all ✓, with headphones)
 
 **Journal**
 - [ ] Create, edit, delete, restore from trash (all ✓)

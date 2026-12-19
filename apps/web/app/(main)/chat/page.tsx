@@ -9,8 +9,8 @@ export default function ChatPage() {
         <h2 className="text-xl font-semibold">Q&amp;A Chat</h2>
         <p className="text-sm text-muted-foreground">
           Ask questions about today&apos;s briefing while reading it side by side.
-          Streams Claude&apos;s answer live; supports Japanese voice input on
-          Chrome / Edge.
+          Streams Claude&apos;s answer live; supports Japanese voice input and a
+          hands-free conversation mode on Chrome / Edge.
         </p>
       </header>
       <div className="min-h-0 flex-1">
