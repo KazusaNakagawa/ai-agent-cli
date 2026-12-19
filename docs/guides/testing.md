@@ -1,5 +1,34 @@
 # Testing
 
+## Quality gate
+
+`bin/quality-gate.sh` runs every local check in one command and stops at the
+first failure, printing one line: the stage, how it failed and how to fix it.
+The exit code is the verdict (0 passed, 1 a stage failed, 2 bad usage).
+
+```bash
+bin/quality-gate.sh fast   # escape-hatch check, Ruff, ESLint, pytest, Vitest
+bin/quality-gate.sh full   # fast + next build + npm run test:e2e:isolated
+```
+
+The escape-hatch check (`apps/python/src/escape_hatches.py`) reads only the
+lines the branch adds since its merge-base with `origin/dev` (set
+`QUALITY_GATE_BASE` for another base), including uncommitted and untracked
+source files (`.py`, `.ts`, `.js` and their variants). It flags `@ts-ignore` / `@ts-nocheck` / `@ts-expect-error`,
+`eslint-disable*` and `nosemgrep` without a `-- <reason>` after the marker,
+any `.only(` on a test, a skipped test without a reason, and a non-zero
+`retries:` in a Playwright config.
+
+On every PR, `.github/workflows/gate.yml` runs the same escape-hatch check
+against the PR's base, and `apps/python/src/protected_paths.py` fails the
+`gate` check when the PR touches the gate itself without the `gate-change`
+label. Protected: `apps/web/e2e/`, `apps/web/playwright.config.ts`,
+`.github/workflows/`, `.github/actions/`, `bin/quality-gate.sh`, the two
+checkers and their tests, `apps/python/tests/fixtures/` and
+`scripts/tests/fixtures/`. Put such changes in their own PR and label it;
+adding the label re-runs the check. `apps/python/tests/config/briefing.json`
+is deliberately not protected: every config schema change updates it.
+
 ## Python (`apps/python`)
 
 ```bash
@@ -55,6 +84,13 @@ npm run lint          # eslint (flat config: eslint.config.mjs)
 The Playwright config launches both servers itself with `HOME` pointed at a
 throwaway tmp dir, so `~/.ai-agent` (state.json, session token) and the personal
 `briefing.json` are never touched by an e2e run.
+
+CI runs the same config, unchanged, in the `e2e` job of
+`.github/workflows/web.yml` (Chromium only, `retries: 0`). The job always
+starts so its `e2e` status is always reported, and runs the suite only when
+`apps/web/`, `apps/python/web/`, `apps/python/src/` or
+`apps/python/requirements.txt` changed. On failure the HTML report and traces
+are uploaded as the `playwright-report` artifact (kept 14 days).
 
 Per `CLAUDE.md`, screen changes are verified in a real browser via Playwright —
 reproduce the reported issue first, then confirm the fix removes it.

@@ -21,6 +21,8 @@ uv pip compile requirements.in --universal --python-version 3.11 -o requirements
 # From repo root
 bin/workflow.sh run daily   # Daily briefing, the weekly recap on its day, the chat archive, the input prune, then the model-rate check
 bin/chat.sh                 # Launch chat session
+bin/cleanup.sh              # List caches, builds and old intermediates; --apply deletes them
+bin/quality-gate.sh fast    # Before calling a change done: escape-hatch check, Ruff, ESLint, pytest, Vitest (full adds next build + isolated e2e). Exit code is the verdict
 ```
 
 ## Key Implementation Notes
@@ -81,3 +83,5 @@ Commit format ([Conventional Commits](https://www.conventionalcommits.org/)):
 ```
 
 PR: title matches commit format (under 70 chars); body has bullet summary + test plan checklist.
+
+Gate changes go in their own PR with the `gate-change` label: e2e specs, workflows, `bin/quality-gate.sh`, the escape-hatch/protected-path checkers and test fixtures (full list: `apps/python/src/protected_paths.py`). Without the label the `gate` check fails. Never loosen a test or check in the same PR as the change it judges.

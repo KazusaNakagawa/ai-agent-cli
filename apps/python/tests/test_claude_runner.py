@@ -444,6 +444,37 @@ class TestRunClaudePartialOutput:
 
         assert list(tmp_path.iterdir()) == []
 
+    @pytest.mark.parametrize("message", [
+        "API Error: Connection closed mid-response. The response above may be incomplete.",
+        "You've hit your session limit · resets 10am (Asia/Tokyo)",
+        "You’ve hit your session limit · resets 10am (Asia/Tokyo)",
+        "Failed to authenticate: OAuth session expired and could not be refreshed",
+    ])
+    def test_error_message_alone_is_not_saved(self, monkeypatch, tmp_path, message):
+        """A one-line CLI error holds no model output, so it must not pile up
+        in PARTIAL_OUTPUT_DIR."""
+        monkeypatch.setattr(claude_runner, "PARTIAL_OUTPUT_DIR", tmp_path)
+
+        claude_runner._save_partial_output(
+            "test-label", json.dumps({"is_error": True, "result": message})
+        )
+
+        assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize("text", [
+        "### Heading\nbody\nAPI Error: Connection closed mid-response.",
+        "API Error: 529 Overloaded.\n### Heading\nbody",
+        "The service returned API Error: 529 yesterday.",
+    ])
+    def test_text_mentioning_an_error_is_still_saved(self, monkeypatch, tmp_path, text):
+        """Boundary: real output that merely contains an error line is kept."""
+        monkeypatch.setattr(claude_runner, "PARTIAL_OUTPUT_DIR", tmp_path)
+
+        claude_runner._save_partial_output("test-label", text)
+
+        saved = list(tmp_path.glob("test-label_*.md"))
+        assert [f.read_text(encoding="utf-8") for f in saved] == [text]
+
     def test_saves_partial_output_on_timeout(self, monkeypatch, tmp_path):
         """Verifies: a TimeoutExpired carrying partially-captured stdout still
         salvages the text instead of discarding it silently.

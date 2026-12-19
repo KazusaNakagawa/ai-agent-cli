@@ -98,6 +98,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 - [ ] Export downloads the zip (all ✓)
 - [ ] Archive the chat history (all ✓)
 - [ ] Japanese text renders in charts (all ✓)
+- [ ] `bin/cleanup.sh` lists regenerable files and deletes nothing; `--apply` removes them, but keeps the web build and reports while the web server runs (Clone ✓ / npx — / Docker —)
 
 **Failures found**
 - (none) / #issue
