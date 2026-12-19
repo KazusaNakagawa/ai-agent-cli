@@ -131,7 +131,9 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
   // cancelled turn to chat history, restore the question into the textarea
   // for re-edit. We don't await DELETE — the user-facing UX should switch
   // immediately, the backend cleanup is best-effort.
-  const cancel = useCallback((restoreInput = true) => {
+  // `keepTurn: false` drops the cancelled turn from the log (a spoken question
+  // that is about to be re-sent joined with what the user said next).
+  const cancel = useCallback(({ restoreInput = true, keepTurn = true } = {}) => {
     if (!busy) return
     const jobId = chatJob.jobId
     const question = chatJob.question
@@ -139,7 +141,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
     if (jobId) {
       void fetch(`/api/chat/${jobId}`, { method: "DELETE", cache: "no-store" })
     }
-    if (question) {
+    if (question && keepTurn) {
       setMessages((prev) => [
         ...prev,
         { role: "user", content: question },
@@ -158,7 +160,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
     onUtterance: (text) => {
       if (!busy) startTurn(text, [], true)
     },
-    onBargeIn: () => cancel(false),
+    onBargeIn: ({ merged }) => cancel({ restoreInput: false, keepTurn: !merged }),
   })
   const voiceOn = voice.phase !== "off"
   // The dictation mic and conversation mode each hold their own recognition

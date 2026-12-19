@@ -48,14 +48,17 @@ function renderChatForm() {
   )
 }
 
-// A stream that sends one chunk and stays open until the request aborts.
-function openStream(chunk: string) {
+// Spoken questions wait out a pause (1.2s) before they are sent.
+const AFTER_PAUSE = { timeout: 4000 }
+
+// A stream that sends one chunk (or none) and stays open until the request aborts.
+function openStream(chunk: string | null) {
   const encoder = new TextEncoder()
   return (init?: RequestInit) =>
     new Response(
       new ReadableStream<Uint8Array>({
         start(controller) {
-          controller.enqueue(encoder.encode(`data: ${chunk}\n\n`))
+          if (chunk !== null) controller.enqueue(encoder.encode(`data: ${chunk}\n\n`))
           init?.signal?.addEventListener("abort", () => {
             try {
               controller.close()
@@ -74,6 +77,8 @@ describe("ChatForm conversation mode", () => {
   // Per test: Notion credentials present, and whether the answer stream ends.
   let notionReady = false
   let streamEnds = false
+  // No answer text at all yet (the model is still thinking).
+  let streamSilent = false
   const spoken: string[] = []
   const synth = {
     speak: vi.fn((u: FakeUtterance) => spoken.push(u.text)),
@@ -85,6 +90,7 @@ describe("ChatForm conversation mode", () => {
     FakeRecognition.instances = []
     notionReady = false
     streamEnds = false
+    streamSilent = false
     spoken.length = 0
     synth.cancel.mockClear()
     window.sessionStorage.clear()
@@ -101,6 +107,7 @@ describe("ChatForm conversation mode", () => {
         return new Response(JSON.stringify({ job_id: "job-1", status: "pending" }), { status: 202 })
       }
       if (url === "/api/chat/job-1/stream") {
+        if (streamSilent) return openStream(null)(init)
         if (!streamEnds) return openStream("最初の文。続き")(init)
         return new Response(`data: 答えです。\n\nevent: done\ndata: {}\n\n`, { status: 200 })
       }
@@ -133,7 +140,7 @@ describe("ChatForm conversation mode", () => {
     const rec = FakeRecognition.instances.at(-1)!
     act(() => rec.say("今日の相場は", true))
 
-    await waitFor(() => expect(spoken).toEqual(["最初の文。"]))
+    await waitFor(() => expect(spoken).toEqual(["最初の文。"]), AFTER_PAUSE)
     const post = fetchMock.mock.calls.find(([u]) => u === "/api/chat") as [string, RequestInit]
     expect(JSON.parse(post[1].body as string)).toMatchObject({ question: "今日の相場は", voice: true })
     // The typed draft is left alone.
@@ -149,6 +156,32 @@ describe("ChatForm conversation mode", () => {
     expect(input.value).toBe("下書き")
   })
 
+  it("re-sends a question cut off by a pause joined with the rest, without a cancelled turn", async () => {
+    streamSilent = true
+    renderChatForm()
+    fireEvent.click(screen.getByTestId("voice-mode-button"))
+    const rec = FakeRecognition.instances.at(-1)!
+    const posts = () =>
+      fetchMock.mock.calls
+        .filter(([u]) => u === "/api/chat")
+        .map(([, init]) => JSON.parse((init as RequestInit).body as string).question)
+
+    act(() => rec.say("届いていたので", true))
+    await waitFor(() => expect(posts()).toEqual(["届いていたので"]), AFTER_PAUSE)
+    await waitFor(() => expect(screen.getByTestId("cancel-button")).toBeInTheDocument())
+
+    act(() => rec.say("問題ない", false))
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/chat/job-1", expect.objectContaining({ method: "DELETE" })),
+    )
+    act(() => rec.say("問題ないと思います", true))
+    await waitFor(() => expect(posts()).toEqual(["届いていたので", "届いていたので 問題ないと思います"]), AFTER_PAUSE)
+    expect(screen.queryByTestId("chat-cancelled")).toBeNull()
+    expect(screen.getAllByTestId("chat-msg-user").map((el) => el.textContent)).toEqual([
+      "届いていたので 問題ないと思います",
+    ])
+  })
+
   it("does not auto-save spoken turns to Notion, but keeps the manual button", async () => {
     notionReady = true
     streamEnds = true
@@ -157,7 +190,7 @@ describe("ChatForm conversation mode", () => {
     fireEvent.click(screen.getByTestId("voice-mode-button"))
     act(() => FakeRecognition.instances.at(-1)!.say("質問です", true))
 
-    await waitFor(() => expect(screen.getByTestId("chat-msg-assistant")).toHaveTextContent("答えです。"))
+    await waitFor(() => expect(screen.getByTestId("chat-msg-assistant")).toHaveTextContent("答えです。"), AFTER_PAUSE)
     await waitFor(() => expect(screen.getByTestId("notion-save-button")).not.toBeDisabled())
     expect(fetchMock.mock.calls.some(([u]) => u === "/api/chat/notion-import")).toBe(false)
 

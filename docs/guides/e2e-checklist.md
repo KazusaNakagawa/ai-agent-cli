@@ -84,7 +84,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 - [ ] "Save to Notion" creates the page and the local copy (all ✓)
 - [ ] Reload during an answer, then return: the answer resumes (all ✓)
 - [ ] Voice input in Chrome/Edge (all ✓)
-- [ ] Conversation mode in Chrome/Edge: a spoken question is sent, the answer is read aloud sentence by sentence, and speaking over it stops the audio and cancels the answer (all ✓, with headphones). The answer is short and spoken-style, and spoken turns are not auto-saved to Notion; the save button still works
+- [ ] Conversation mode in Chrome/Edge: a spoken question is sent, the answer is read aloud sentence by sentence, and speaking over it stops the audio and cancels the answer (all ✓, with headphones). The answer is short and spoken-style, and spoken turns are not auto-saved to Notion; the save button still works. A short pause mid-sentence does not split the question in two
 
 **Journal**
 - [ ] Create, edit, delete, restore from trash (all ✓)

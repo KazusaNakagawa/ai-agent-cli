@@ -64,12 +64,14 @@ function makeSynth() {
 
 type Props = { answer: string; answering: boolean }
 
-function setup(initial: Props = { answer: "", answering: false }) {
+// Most tests send at once; the pause-merging tests pass a real delay.
+function setup(initial: Props = { answer: "", answering: false }, sendDelayMs = 0) {
   const onUtterance = vi.fn()
   const onBargeIn = vi.fn()
-  const hook = renderHook((p: Props) => useVoiceConversation({ ...p, onUtterance, onBargeIn }), {
-    initialProps: initial,
-  })
+  const hook = renderHook(
+    (p: Props) => useVoiceConversation({ ...p, onUtterance, onBargeIn, sendDelayMs }),
+    { initialProps: initial },
+  )
   return { hook, onUtterance, onBargeIn }
 }
 
@@ -127,6 +129,8 @@ describe("useVoiceConversation", () => {
     act(() => rec().interim("ちょっと"))
     expect(synth.cancel).toHaveBeenCalled()
     expect(onBargeIn).toHaveBeenCalledTimes(1)
+    // The answer had started, so the interrupted turn is kept, not merged.
+    expect(onBargeIn).toHaveBeenCalledWith({ merged: false })
     act(() => rec().interim("ちょっと待って"))
     expect(onBargeIn).toHaveBeenCalledTimes(1)
 
@@ -137,6 +141,101 @@ describe("useVoiceConversation", () => {
     hook.rerender({ answer: "", answering: false })
     expect(synth.spoken).toEqual(["長い答え。"])
     expect(onUtterance).toHaveBeenCalledWith("ちょっと待って")
+  })
+
+  it("merges a barge-in before any answer text into the question it cancelled", () => {
+    const { hook, onUtterance, onBargeIn } = setup()
+    act(() => hook.result.current.start())
+    act(() => rec().final("届いていたので"))
+    expect(onUtterance).toHaveBeenLastCalledWith("届いていたので")
+    hook.rerender({ answer: "", answering: true })
+
+    act(() => rec().interim("問題ない"))
+    expect(onBargeIn).toHaveBeenCalledWith({ merged: true })
+    act(() => rec().final("問題ないと思います"))
+    hook.rerender({ answer: "", answering: false })
+    expect(onUtterance).toHaveBeenLastCalledWith("届いていたので 問題ないと思います")
+  })
+
+  it("does not merge into a typed question", () => {
+    const { hook, onUtterance, onBargeIn } = setup()
+    act(() => hook.result.current.start())
+    // An answer to a question typed into the box (not sent by this hook).
+    hook.rerender({ answer: "", answering: true })
+    act(() => rec().final("やっぱり別の質問"))
+    expect(onBargeIn).toHaveBeenCalledWith({ merged: false })
+    hook.rerender({ answer: "", answering: false })
+    expect(onUtterance).toHaveBeenLastCalledWith("やっぱり別の質問")
+  })
+
+  it("does not carry a merged question past the next turn", () => {
+    const { hook, onUtterance } = setup()
+    act(() => hook.result.current.start())
+    act(() => rec().final("一つ目"))
+    hook.rerender({ answer: "", answering: true })
+    act(() => rec().final("二つ目"))
+    hook.rerender({ answer: "", answering: false })
+    expect(onUtterance).toHaveBeenLastCalledWith("一つ目 二つ目")
+    hook.rerender({ answer: "", answering: true })
+    hook.rerender({ answer: "答え。", answering: false })
+    act(() => synth.finishAll())
+    act(() => rec().final("三つ目"))
+    expect(onUtterance).toHaveBeenLastCalledWith("三つ目")
+  })
+
+  describe("a pause inside one utterance", () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it("waits for the pause to pass before sending", () => {
+      const { hook, onUtterance } = setup(undefined, 1200)
+      act(() => hook.result.current.start())
+      act(() => rec().final("今日の相場は"))
+      expect(onUtterance).not.toHaveBeenCalled()
+      // The held text stays visible while waiting.
+      expect(hook.result.current.interim).toBe("今日の相場は")
+      act(() => vi.advanceTimersByTime(1199))
+      expect(onUtterance).not.toHaveBeenCalled()
+      act(() => vi.advanceTimersByTime(1))
+      expect(onUtterance).toHaveBeenCalledWith("今日の相場は")
+      expect(hook.result.current.interim).toBe("")
+    })
+
+    it("joins speech that resumes during the wait into one question", () => {
+      const { hook, onUtterance } = setup(undefined, 1200)
+      act(() => hook.result.current.start())
+      act(() => rec().final("届いていたので"))
+      act(() => vi.advanceTimersByTime(800))
+      act(() => rec().interim("問題"))
+      expect(hook.result.current.interim).toBe("届いていたので 問題")
+      // Still talking: no send however long the interim lasts.
+      act(() => vi.advanceTimersByTime(5000))
+      expect(onUtterance).not.toHaveBeenCalled()
+      act(() => rec().final("問題ないと思います"))
+      act(() => vi.advanceTimersByTime(1200))
+      expect(onUtterance).toHaveBeenCalledTimes(1)
+      expect(onUtterance).toHaveBeenCalledWith("届いていたので 問題ないと思います")
+    })
+
+    it("still sends held text if recognition ends mid-interim", () => {
+      const { hook, onUtterance } = setup(undefined, 1200)
+      act(() => hook.result.current.start())
+      act(() => rec().final("質問です"))
+      act(() => rec().interim("え"))
+      act(() => vi.advanceTimersByTime(5000))
+      act(() => rec().onend?.())
+      act(() => vi.advanceTimersByTime(1200))
+      expect(onUtterance).toHaveBeenCalledWith("質問です")
+    })
+
+    it("drops held text on stop()", () => {
+      const { hook, onUtterance } = setup(undefined, 1200)
+      act(() => hook.result.current.start())
+      act(() => rec().final("質問です"))
+      act(() => hook.result.current.stop())
+      act(() => vi.advanceTimersByTime(5000))
+      expect(onUtterance).not.toHaveBeenCalled()
+    })
   })
 
   it("barges in on speech alone (answer already done) without cancelling a job", () => {

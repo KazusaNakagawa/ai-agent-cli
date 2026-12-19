@@ -1277,6 +1277,14 @@ async def test_post_chat_voice_tells_a_new_session_the_answer_is_read_aloud(
     assert "読み上げ" in prompt
 
 
+async def test_voice_hint_overrides_earlier_claims_that_speech_is_unavailable():
+    """A resumed session may hold earlier turns saying audio cannot be heard or played."""
+    from web.routers.chat import VOICE_CONVERSATION_HINT
+
+    assert "誤り" in VOICE_CONVERSATION_HINT
+    assert "声の種類" in VOICE_CONVERSATION_HINT
+
+
 async def test_post_chat_voice_on_resume_sends_the_hint(authed_client, briefing_setup, monkeypatch):
     (briefing_setup / ".sessions" / "2026-05-30").write_text("saved-uuid-xyz")
     factory = _make_popen()

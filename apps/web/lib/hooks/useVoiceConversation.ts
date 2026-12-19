@@ -45,6 +45,10 @@ const RESTART_BACKOFF_MS = 1000
 const MAX_QUICK_ENDS = 3
 const STUCK_MESSAGE = "音声認識がすぐに終了してしまうため、会話モードを停止しました。"
 
+// How long a finished utterance waits for more speech before it is sent, so a
+// breath in the middle of a sentence does not send half of it.
+const DEFAULT_SEND_DELAY_MS = 1200
+
 // Shorter speech while the assistant talks is treated as noise, not barge-in.
 const MIN_BARGE_IN_CHARS = 2
 
@@ -57,9 +61,16 @@ type Options = {
   answering: boolean
   /** A finished spoken utterance to send as the next question. */
   onUtterance: (text: string) => void
-  /** The user spoke while an answer was being generated: cancel that job. */
-  onBargeIn: () => void
+  /**
+   * The user spoke while an answer was being generated: cancel that job.
+   * `merged` means no answer text had arrived and the cancelled question will
+   * be re-sent joined with what the user is saying now, so the cancelled turn
+   * need not be kept.
+   */
+  onBargeIn: (info: { merged: boolean }) => void
   lang?: string
+  /** Wait after a finished utterance before sending it. */
+  sendDelayMs?: number
 }
 
 export type UseVoiceConversation = {
@@ -83,6 +94,7 @@ export function useVoiceConversation({
   onUtterance,
   onBargeIn,
   lang = "ja-JP",
+  sendDelayMs = DEFAULT_SEND_DELAY_MS,
 }: Options): UseVoiceConversation {
   const tts = useSpeechSynthesis({ lang })
   const [hasRecognition, setHasRecognition] = useState(false)
@@ -97,6 +109,15 @@ export function useVoiceConversation({
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const answeringRef = useRef(answering)
   answeringRef.current = answering
+  const answerRef = useRef(answer)
+  answerRef.current = answer
+  // Finished speech waiting out the pause before it is sent.
+  const heldRef = useRef("")
+  const sendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The question this hook sent for the answer now in flight, and a cancelled
+  // one to re-send joined with the next utterance.
+  const lastSentRef = useRef<string | null>(null)
+  const carryRef = useRef<string | null>(null)
   const speakingRef = useRef(tts.speaking)
   speakingRef.current = tts.speaking
   const callbacksRef = useRef({ onUtterance, onBargeIn, speak: tts.speak, cancelSpeech: tts.cancel })
@@ -115,7 +136,33 @@ export function useVoiceConversation({
   }, [])
   const supported = hasRecognition && tts.supported
 
+  const clearSendTimer = useCallback(() => {
+    if (sendTimerRef.current !== null) {
+      clearTimeout(sendTimerRef.current)
+      sendTimerRef.current = null
+    }
+  }, [])
+
+  // Moves the held speech to `pending` now, or once the pause has passed.
+  const releaseHeld = useCallback(
+    (delay: number) => {
+      clearSendTimer()
+      const send = () => {
+        sendTimerRef.current = null
+        const text = heldRef.current
+        heldRef.current = ""
+        if (!text) return
+        setInterim("")
+        setPending((prev) => (prev ? `${prev} ${text}` : text))
+      }
+      if (delay <= 0) send()
+      else sendTimerRef.current = setTimeout(send, delay)
+    },
+    [clearSendTimer],
+  )
+
   const detach = useCallback(() => {
+    clearSendTimer()
     if (restartTimerRef.current !== null) {
       clearTimeout(restartTimerRef.current)
       restartTimerRef.current = null
@@ -123,13 +170,15 @@ export function useVoiceConversation({
     const rec = recRef.current
     recRef.current = null
     rec?.stop()
-  }, [])
+  }, [clearSendTimer])
 
   const stop = useCallback(() => {
     activeRef.current = false
     setActive(false)
     setInterim("")
     setPending(null)
+    heldRef.current = ""
+    carryRef.current = null
     detach()
     callbacksRef.current.cancelSpeech()
   }, [detach])
@@ -165,17 +214,26 @@ export function useVoiceConversation({
         bargedRef.current = true
         mutedRef.current = true
         callbacksRef.current.cancelSpeech()
-        if (answeringRef.current) callbacksRef.current.onBargeIn()
+        if (answeringRef.current) {
+          const merged = answerRef.current === "" && lastSentRef.current !== null
+          if (merged) carryRef.current = lastSentRef.current
+          callbacksRef.current.onBargeIn({ merged })
+        }
       }
-      setInterim(interimText)
       const utterance = finalText.trim()
       if (finalText) {
         const accepted = !assistantBusy || bargedRef.current
         bargedRef.current = false
         if (utterance && accepted) {
-          setPending((prev) => (prev ? `${prev} ${utterance}` : utterance))
+          heldRef.current = heldRef.current ? `${heldRef.current} ${utterance}` : utterance
         }
       }
+      const shown = [heldRef.current, interimText.trim()].filter(Boolean).join(" ")
+      setInterim(shown)
+      if (!heldRef.current) return
+      // Still talking: wait for that speech to finish before sending anything.
+      if (interimText.trim()) clearSendTimer()
+      else releaseHeld(sendDelayMs)
     }
     rec.onerror = (e) => {
       if (recRef.current !== rec) return
@@ -188,6 +246,8 @@ export function useVoiceConversation({
       if (recRef.current !== rec) return
       recRef.current = null
       if (!activeRef.current) return
+      // Speech cut off mid-interim never finalizes: send what was held.
+      if (heldRef.current && sendTimerRef.current === null) releaseHeld(sendDelayMs)
       // Chrome ends a continuous session after a stretch of silence; restart
       // it. One that ends at once, again and again, would otherwise spin.
       const quick = !heardAnything && Date.now() - startedAt < QUICK_END_MS
@@ -209,7 +269,7 @@ export function useVoiceConversation({
     }
     recRef.current = rec
     rec.start()
-  }, [lang, stop])
+  }, [clearSendTimer, lang, releaseHeld, sendDelayMs, stop])
 
   const start = useCallback(() => {
     if (!supported || activeRef.current) return
@@ -233,7 +293,10 @@ export function useVoiceConversation({
   useEffect(() => {
     if (pending === null || answering) return
     setPending(null)
-    callbacksRef.current.onUtterance(pending)
+    const text = carryRef.current ? `${carryRef.current} ${pending}` : pending
+    carryRef.current = null
+    lastSentRef.current = text
+    callbacksRef.current.onUtterance(text)
   }, [pending, answering])
 
   // Read the answer aloud as it streams.
@@ -254,6 +317,7 @@ export function useVoiceConversation({
     if (endedNow) {
       sentences.push(...splitter.flush())
       consumedRef.current = 0
+      lastSentRef.current = null
     }
     if (speak) for (const s of sentences) callbacksRef.current.speak(s)
   }, [active, answer, answering])
