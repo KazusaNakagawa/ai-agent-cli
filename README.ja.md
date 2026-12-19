@@ -61,7 +61,7 @@ packages/brief-lens/              # `npx brief-lens` ランチャー — ~/.brie
 **主要な設計判断**
 
 - NewsAPI を使わない — リアルタイム検索は Claude Code CLI 内蔵の WebSearch が担う
-- Anthropic API のトークン従量課金を使わない — Claude Code CLI の OAuth セッション上で動作するため、有効な Claude 有料プラン（Pro/Max）が必要。無料プランでは動かせない
+- Claude の呼び出し方は 2 通り — Anthropic API キー（`api` モード）か、Claude 有料プラン（Pro/Max）でログインした自分の Claude Code CLI（`cli` モード。無料プランでは動かせない）。どちらも `claude` CLI を改変せずに使い、アカウントのログインにアプリは関与しない
 - 地政学 → 株価の因果関係を、毎日の出力に必ず織り込む
 - LLM 呼び出しの入口を 1 か所に集約 — すべての `claude` 実行は `src/claude_runner.py` を通るため、認証モード・環境変数の扱い・リトライの実装が 1 つしか存在しない
 
@@ -100,7 +100,7 @@ packages/brief-lens/              # `npx brief-lens` ランチャー — ~/.brie
 
 ### npx でクイックスタート
 
-Web UI だけなら clone 不要です。npm に [`brief-lens`](https://www.npmjs.com/package/brief-lens) として公開しています。macOS、Node.js 18.18 以上（19.x は 19.8 以上）、[uv](https://github.com/astral-sh/uv)、有料の Claude プラン（Pro/Max）でログイン済みの [Claude Code CLI](https://claude.ai/code) が必要です。
+Web UI だけなら clone 不要です。npm に [`brief-lens`](https://www.npmjs.com/package/brief-lens) として公開しています。macOS、Node.js 18.18 以上（19.x は 19.8 以上）、[uv](https://github.com/astral-sh/uv)、[Claude Code CLI](https://claude.ai/code) が必要です。CLI は Anthropic の API キーか、有料の Claude プラン（Pro/Max）での自分のログインで使います。
 
 ```bash
 npx brief-lens            # 初回は ~/.brief-lens と Python バックエンドを自動セットアップ
@@ -123,7 +123,7 @@ Web UI はホストのループバックにだけ公開されます。設計、�
 
 ### ソースから
 
-**前提:** Python 3.11〜3.13（すべて CI で実行）、[uv](https://github.com/astral-sh/uv)、認証済みの [Claude Code CLI](https://claude.ai/code)、Discord Bot、Notion インテグレーション。
+**前提:** Python 3.11〜3.13（すべて CI で実行）、[uv](https://github.com/astral-sh/uv)、Anthropic の API キーか有料の Claude プラン（Pro/Max）での自分のログインで使える [Claude Code CLI](https://claude.ai/code)、Discord Bot、Notion インテグレーション。
 
 ```bash
 git clone https://github.com/KazusaNakagawa/ai-agent-cli.git

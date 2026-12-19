@@ -61,7 +61,7 @@ packages/brief-lens/              # `npx brief-lens` launcher — bootstraps ~/.
 **Key design decisions**
 
 - No NewsAPI — Claude Code CLI's built-in WebSearch handles real-time search
-- No per-token Anthropic API billing — runs on the Claude Code CLI OAuth session, which requires an active paid Claude subscription (Pro/Max); the free plan cannot run this
+- Two ways to call Claude — an Anthropic API key (`api` mode), or your own Claude Code CLI login on a paid Claude plan (`cli` mode, Pro/Max; the free plan cannot run this). Either way the `claude` CLI runs unmodified and the app never handles the account login
 - Geopolitical → stock causality is baked into every daily output
 - Single choke point for LLM calls — every `claude` invocation goes through `src/claude_runner.py`, so auth mode, env handling, and retries have exactly one implementation
 
@@ -100,7 +100,7 @@ This is why **manual execution is the maintainer's current schedule** rather tha
 
 ### Quick start with npx
 
-Just the Web UI, no clone — published on npm as [`brief-lens`](https://www.npmjs.com/package/brief-lens). Needs macOS, Node.js 18.18+ (19.x needs 19.8+), [uv](https://github.com/astral-sh/uv) and a logged-in [Claude Code CLI](https://claude.ai/code) on a paid Claude plan (Pro/Max).
+Just the Web UI, no clone — published on npm as [`brief-lens`](https://www.npmjs.com/package/brief-lens). Needs macOS, Node.js 18.18+ (19.x needs 19.8+), [uv](https://github.com/astral-sh/uv) and the [Claude Code CLI](https://claude.ai/code), used with either an Anthropic API key or your own login on a paid Claude plan (Pro/Max).
 
 ```bash
 npx brief-lens            # first run sets up ~/.brief-lens and the Python backend
@@ -123,7 +123,7 @@ The Web UI is published to the host's loopback only. Design, security notes and 
 
 ### From source
 
-**Prerequisites:** Python 3.11–3.13 (every version runs in CI), [uv](https://github.com/astral-sh/uv), [Claude Code CLI](https://claude.ai/code) authenticated, Discord Bot, Notion integration.
+**Prerequisites:** Python 3.11–3.13 (every version runs in CI), [uv](https://github.com/astral-sh/uv), [Claude Code CLI](https://claude.ai/code) set up with an Anthropic API key or your own login on a paid Claude plan (Pro/Max), Discord Bot, Notion integration.
 
 ```bash
 git clone https://github.com/KazusaNakagawa/ai-agent-cli.git

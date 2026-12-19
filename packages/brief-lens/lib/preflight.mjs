@@ -12,8 +12,8 @@ const TOOLS = [
   },
   {
     name: "claude",
-    why: "the Claude Code CLI every agent call goes through (needs a paid Claude plan)",
-    hint: "npm install -g @anthropic-ai/claude-code   then run `claude` once to log in",
+    why: "the Claude Code CLI every agent call goes through (with an API key, or logged in on a paid Claude plan)",
+    hint: "npm install -g @anthropic-ai/claude-code   (to use a Claude plan, run `claude` once to log in)",
   },
 ]
 
