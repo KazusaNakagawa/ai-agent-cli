@@ -123,7 +123,7 @@ Web UI はホストのループバックにだけ公開されます。設計、�
 
 ### ソースから
 
-**前提:** Python 3.11〜3.13（すべて CI で実行）、[uv](https://github.com/astral-sh/uv)、認証済みの [Claude Code CLI](https://claude.ai/code)、Discord Bot、Notion インテグレーション。
+**前提:** Python 3.11〜3.13（すべて CI で実行）、[uv](https://github.com/astral-sh/uv)、Anthropic の API キーか有料の Claude プラン（Pro/Max）での自分のログインで使える [Claude Code CLI](https://claude.ai/code)、Discord Bot、Notion インテグレーション。
 
 ```bash
 git clone https://github.com/KazusaNakagawa/ai-agent-cli.git

@@ -25,7 +25,7 @@ then starts the API and Web UI and opens your browser.
 The setup wizard asks which one to use; you can switch later in Settings.
 brief-lens never handles your Claude account login. It runs the unmodified
 `claude` CLI, which signs in through Anthropic's own flow, or passes it your
-API key from the OS keychain.
+API key from the OS keychain (or the `.env` fallback).
 
 ## Your data
 

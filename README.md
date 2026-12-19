@@ -123,7 +123,7 @@ The Web UI is published to the host's loopback only. Design, security notes and 
 
 ### From source
 
-**Prerequisites:** Python 3.11–3.13 (every version runs in CI), [uv](https://github.com/astral-sh/uv), [Claude Code CLI](https://claude.ai/code) authenticated, Discord Bot, Notion integration.
+**Prerequisites:** Python 3.11–3.13 (every version runs in CI), [uv](https://github.com/astral-sh/uv), [Claude Code CLI](https://claude.ai/code) set up with an Anthropic API key or your own login on a paid Claude plan (Pro/Max), Discord Bot, Notion integration.
 
 ```bash
 git clone https://github.com/KazusaNakagawa/ai-agent-cli.git
