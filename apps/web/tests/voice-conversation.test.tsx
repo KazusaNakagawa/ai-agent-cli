@@ -213,6 +213,67 @@ describe("useVoiceConversation", () => {
     expect(FakeRecognition.instances).toHaveLength(2)
   })
 
+  it.each(["language-not-supported", "bad-grammar"])("turns off on %s instead of restarting", (code) => {
+    const { hook } = setup()
+    act(() => hook.result.current.start())
+    act(() => rec().onerror?.({ error: code }))
+    act(() => rec().onend?.())
+    expect(hook.result.current.phase).toBe("off")
+    expect(hook.result.current.error).not.toBeNull()
+    expect(FakeRecognition.instances).toHaveLength(1)
+  })
+
+  describe("sessions that end right after starting", () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it("backs off, then gives up with an error instead of looping", () => {
+      const { hook } = setup()
+      act(() => hook.result.current.start())
+      // 1st quick end: restart at once.
+      act(() => rec().onend?.())
+      expect(FakeRecognition.instances).toHaveLength(2)
+      // 2nd: restart only after a delay.
+      act(() => rec().onend?.())
+      expect(FakeRecognition.instances).toHaveLength(2)
+      act(() => vi.advanceTimersByTime(1000))
+      expect(FakeRecognition.instances).toHaveLength(3)
+      // 3rd in a row: stop for good.
+      act(() => rec().onend?.())
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(FakeRecognition.instances).toHaveLength(3)
+      expect(hook.result.current.phase).toBe("off")
+      expect(hook.result.current.error).toMatch(/音声認識/)
+    })
+
+    it("resets the count after a session that heard something or ran a while", () => {
+      const { hook } = setup()
+      act(() => hook.result.current.start())
+      act(() => rec().onend?.())
+      act(() => rec().onend?.())
+      act(() => vi.advanceTimersByTime(1000))
+      // This one hears speech before ending.
+      act(() => rec().interim("もしもし"))
+      act(() => rec().onend?.())
+      expect(FakeRecognition.instances).toHaveLength(4)
+      // This one runs for a while before ending.
+      act(() => vi.advanceTimersByTime(5000))
+      act(() => rec().onend?.())
+      expect(FakeRecognition.instances).toHaveLength(5)
+      expect(hook.result.current.phase).toBe("listening")
+    })
+
+    it("cancels a pending restart on stop()", () => {
+      const { hook } = setup()
+      act(() => hook.result.current.start())
+      act(() => rec().onend?.())
+      act(() => rec().onend?.())
+      act(() => hook.result.current.stop())
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(FakeRecognition.instances).toHaveLength(2)
+    })
+  })
+
   it("is unsupported without speech synthesis", () => {
     vi.stubGlobal("speechSynthesis", undefined)
     const { hook } = setup()

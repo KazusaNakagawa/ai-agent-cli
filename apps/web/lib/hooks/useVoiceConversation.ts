@@ -33,7 +33,17 @@ const FATAL_ERRORS: Record<string, string> = {
   "service-not-allowed": "マイクの使用が許可されていません。ブラウザの設定で許可してください。",
   "audio-capture": "マイクが見つかりません。",
   network: "音声認識サービスに接続できません。",
+  "language-not-supported": "このブラウザは日本語の音声認識に対応していません。",
+  "bad-grammar": "音声認識を開始できません。",
 }
+
+// A session that ends this soon without hearing anything counts as a quick
+// end. Each one in a row waits longer before restarting, and this many in a
+// row stop the mode instead of looping.
+const QUICK_END_MS = 1000
+const RESTART_BACKOFF_MS = 1000
+const MAX_QUICK_ENDS = 3
+const STUCK_MESSAGE = "音声認識がすぐに終了してしまうため、会話モードを停止しました。"
 
 // Shorter speech while the assistant talks is treated as noise, not barge-in.
 const MIN_BARGE_IN_CHARS = 2
@@ -83,6 +93,8 @@ export function useVoiceConversation({
 
   const activeRef = useRef(false)
   const recRef = useRef<Recognition | null>(null)
+  const quickEndsRef = useRef(0)
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const answeringRef = useRef(answering)
   answeringRef.current = answering
   const speakingRef = useRef(tts.speaking)
@@ -104,6 +116,10 @@ export function useVoiceConversation({
   const supported = hasRecognition && tts.supported
 
   const detach = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      clearTimeout(restartTimerRef.current)
+      restartTimerRef.current = null
+    }
     const rec = recRef.current
     recRef.current = null
     rec?.stop()
@@ -127,8 +143,11 @@ export function useVoiceConversation({
     rec.interimResults = true
     // Results before this index were already sent; a session keeps them all.
     let finalized = 0
+    const startedAt = Date.now()
+    let heardAnything = false
     rec.onresult = (e) => {
       if (recRef.current !== rec) return
+      heardAnything = true
       let finalText = ""
       let interimText = ""
       for (let i = finalized; i < e.results.length; i++) {
@@ -168,8 +187,25 @@ export function useVoiceConversation({
     rec.onend = () => {
       if (recRef.current !== rec) return
       recRef.current = null
-      // Chrome ends a continuous session after a stretch of silence.
-      if (activeRef.current) listen()
+      if (!activeRef.current) return
+      // Chrome ends a continuous session after a stretch of silence; restart
+      // it. One that ends at once, again and again, would otherwise spin.
+      const quick = !heardAnything && Date.now() - startedAt < QUICK_END_MS
+      quickEndsRef.current = quick ? quickEndsRef.current + 1 : 0
+      if (quickEndsRef.current >= MAX_QUICK_ENDS) {
+        setError(STUCK_MESSAGE)
+        stop()
+        return
+      }
+      const delay = Math.max(0, quickEndsRef.current - 1) * RESTART_BACKOFF_MS
+      if (delay === 0) {
+        listen()
+        return
+      }
+      restartTimerRef.current = setTimeout(() => {
+        restartTimerRef.current = null
+        if (activeRef.current) listen()
+      }, delay)
     }
     recRef.current = rec
     rec.start()
@@ -178,6 +214,7 @@ export function useVoiceConversation({
   const start = useCallback(() => {
     if (!supported || activeRef.current) return
     setError(null)
+    quickEndsRef.current = 0
     activeRef.current = true
     setActive(true)
     listen()
