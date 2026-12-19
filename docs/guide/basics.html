@@ -74,6 +74,10 @@
 <h2 id="security">ローカル専用の設計</h2>
 <p>API は <code>127.0.0.1</code> だけで待ち受け、すべてのリクエストにセッショントークン（Bearer トークン）を要求します。Web UI はこのトークンを使って API を呼び出します。Web UI の API ルートも、<code>localhost</code> と <code>127.0.0.1</code> 以外の宛先（Host）へのリクエストを拒否します（画面の HTML 自体は返ります）。インターネットに公開して使うことは想定していません。</p>
 
+<h2 id="data-flow">外部に送られるデータ</h2>
+<p>データは手元の保存場所に置かれますが、Claude に渡すプロンプトは Claude Code CLI を通って Anthropic に送られます。プロンプトには保有銘柄、ジャーナル、チャットの内容が含まれ、その扱いはあなたと Anthropic の契約に従います。Notion・Discord・Brave Search は、自分で有効にした場合だけ、それぞれに必要なデータが送られます。brief-lens にテレメトリはなく、作者に何かが送られることはありません。</p>
+<p>Claude アカウントのログインに、brief-lens は関与しません。改変していない <code>claude</code> CLI が Anthropic 自身の画面でサインインします。API モードでは、キーチェーンにある API キーを CLI に渡すだけです。</p>
+
 </main>
 </div>
 </div>
