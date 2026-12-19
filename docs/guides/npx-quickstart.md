@@ -165,7 +165,7 @@ Then bump `packages/brief-lens/package.json` `version`, merge to `main`, and pus
 tag:
 
 ```bash
-git tag v0.1.9 && git push origin v0.1.9
+git tag v0.1.10 && git push origin v0.1.10
 ```
 
 The `publish` workflow checks that the tag matches the package version, runs the launcher
