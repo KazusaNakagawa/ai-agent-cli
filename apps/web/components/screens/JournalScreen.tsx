@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { CloseIcon } from "@/components/briefing/icons"
 import { ChatComposer } from "@/components/chat/ChatComposer"
+import { VoiceModeButton, VoiceStatus } from "@/components/chat/VoiceMode"
 import { JournalTurn } from "@/components/journal/JournalTurn"
 import { MarkdownView } from "@/components/ui/MarkdownView"
 import { useJournalChatJobState } from "@/lib/journalChatJobStore"
@@ -12,6 +13,7 @@ import { entryHeading } from "@/lib/journalTime"
 import { parseQaTranscript } from "@/lib/journalQa"
 import { useFollowTail } from "@/lib/hooks/useFollowTail"
 import { useSpeechRecognition } from "@/lib/hooks/useSpeechRecognition"
+import { useVoiceConversation } from "@/lib/hooks/useVoiceConversation"
 
 const HEADER_BTN =
   "rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -105,25 +107,31 @@ export function JournalScreen() {
 
   // Called by ChatComposer, which holds the images and the send guards (empty
   // input, uploads still in flight).
+  const startBrainstorm = useCallback(
+    async (q: string, imagePaths: string[], voice = false) => {
+      brainstormEpoch.current = viewEpoch.current
+      followTail()
+      await job.startJob({
+        question: q,
+        // The composer clears its images on send, including when the job is later
+        // cancelled or fails — re-attaching images to a retyped question is a
+        // minor inconvenience compared to threading the outcome back.
+        imagePaths,
+        targetEntryId: journalChat.entryId,
+        ...(voice ? { voice: true } : {}),
+      })
+    },
+    // viewEpoch is a ref with a stable identity; listing it costs nothing.
+    [job, journalChat.entryId, followTail, viewEpoch],
+  )
+
   const brainstorm = useCallback(async (imagePaths: string[]) => {
     const q = question.trim()
     if (!q || brainstorming) return
     stopMic()
     setQuestion("")
-    brainstormEpoch.current = viewEpoch.current
-    followTail()
-    await job.startJob({
-      question: q,
-      // The composer clears its images on send, including when the job is later
-      // cancelled or fails — re-attaching images to a retyped question is a
-      // minor inconvenience compared to threading the outcome back.
-      imagePaths,
-      targetEntryId: journalChat.entryId,
-    })
-    // viewEpoch is a ref (stable identity) read only for its .current value at
-    // call time, so it's intentionally omitted from the dependency array.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question, brainstorming, job, journalChat.entryId, followTail, stopMic])
+    await startBrainstorm(q, imagePaths)
+  }, [question, brainstorming, startBrainstorm, stopMic])
 
   // Save the typed text as a plain entry, without calling Claude: a new entry
   // from + New, or an append to the entry that is open. This is also the only
@@ -178,6 +186,41 @@ export function JournalScreen() {
     job.cancelJob()
     setQuestion(q)
   }, [job])
+
+  // Hands-free conversation (#719), shared with Q&A. A finished turn is saved
+  // to the entry like a typed one; the next spoken question waits until that
+  // save is done ("done" lasts until JournalChatBridge resets the job), or the
+  // bridge's reset would wipe the new job. A barge-in cancels without putting
+  // the question back in the box; a cancelled brainstorm is never saved.
+  const voice = useVoiceConversation({
+    answer: job.assistantContent,
+    answering: brainstorming,
+    sendBlocked: job.status === "done",
+    onUtterance: (text) => {
+      if (!brainstorming) void startBrainstorm(text, [], true)
+    },
+    onBargeIn: () => job.cancelJob(),
+  })
+  const voiceOn = voice.phase !== "off"
+  const toggleVoice = () => {
+    if (voiceOn) {
+      voice.stop()
+      return
+    }
+    stopMic()
+    voice.start()
+  }
+  const toggleDictation = (prefix: string) => {
+    voice.stop()
+    toggleMic(prefix)
+  }
+  // The composer is gone with the panel or in a trash preview; stop listening
+  // rather than send speech from a hidden box.
+  const composerHidden = !panelOpen || Boolean(trashPreview)
+  const stopVoice = voice.stop
+  useEffect(() => {
+    if (composerHidden) stopVoice()
+  }, [composerHidden, stopVoice])
 
   // Esc cancels the in-flight brainstorm (matches Q&A ChatForm behavior).
   useEffect(() => {
@@ -328,13 +371,18 @@ export function JournalScreen() {
       {/* Brainstorm with Claude */}
       {!trashPreview && (
         <div className="border-t px-4 pb-4 pt-3">
+          {(voiceOn || voice.error) && (
+            <div className="pb-2">
+              <VoiceStatus phase={voice.phase} interim={voice.interim} error={voice.error} />
+            </div>
+          )}
           <ChatComposer
             input={question}
             setInput={setQuestion}
             busy={brainstorming}
             supportsMic={supportsMic}
             listening={listening}
-            onToggleMic={toggleMic}
+            onToggleMic={toggleDictation}
             onSend={(imagePaths) => void brainstorm(imagePaths)}
             onCancel={cancelBrainstorm}
             placeholder={
@@ -345,6 +393,12 @@ export function JournalScreen() {
             sendLabel="Brainstorm"
             cancelLabel="Stop"
             sendDisabled={journalEmpty}
+            extraControls={
+              // A brainstorm needs recent entries, so there is nothing to talk over yet.
+              voice.supported && !journalEmpty ? (
+                <VoiceModeButton active={voiceOn} onToggle={toggleVoice} />
+              ) : null
+            }
             secondaryAction={{
               label: saving ? "Saving…" : "Save",
               onClick: () => void saveEntry(),

@@ -62,7 +62,7 @@ function makeSynth() {
   }
 }
 
-type Props = { answer: string; answering: boolean }
+type Props = { answer: string; answering: boolean; sendBlocked?: boolean }
 
 // Most tests send at once; the pause-merging tests pass a real delay.
 function setup(initial: Props = { answer: "", answering: false }, sendDelayMs = 0) {
@@ -260,6 +260,18 @@ describe("useVoiceConversation", () => {
     expect(onBargeIn).not.toHaveBeenCalled()
     hook.rerender({ answer: "答え。", answering: false })
     expect(onUtterance).not.toHaveBeenCalled()
+  })
+
+  it("holds a finished utterance while sending is blocked, then sends it", () => {
+    const { hook, onUtterance } = setup()
+    act(() => hook.result.current.start())
+    // The answer is done but the host is still saving it.
+    hook.rerender({ answer: "", answering: true })
+    hook.rerender({ answer: "答え。", answering: false, sendBlocked: true })
+    act(() => rec().final("次の質問"))
+    expect(onUtterance).not.toHaveBeenCalled()
+    hook.rerender({ answer: "", answering: false, sendBlocked: false })
+    expect(onUtterance).toHaveBeenCalledWith("次の質問")
   })
 
   it("does not send a blank final result", () => {
