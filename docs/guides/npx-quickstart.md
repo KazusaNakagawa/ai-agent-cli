@@ -19,8 +19,8 @@ the Web UI and opens your browser. Later runs start in a few seconds.
 |---|---|---|
 | Node.js 18.18+ (19.x needs 19.8+) | runs the launcher and the Web UI | [nodejs.org](https://nodejs.org/) |
 | [uv](https://docs.astral.sh/uv/) | creates the Python environment for the backend | `curl -LsSf https://astral.sh/uv/install.sh \| sh` or `brew install uv` |
-| Claude Code CLI, logged in | every agent call goes through it | `npm install -g @anthropic-ai/claude-code`, then run `claude` once |
-| A paid Claude plan (Pro/Max) | the CLI's OAuth session is what the app uses; the free plan cannot run it | — |
+| Claude Code CLI | every agent call goes through it | `npm install -g @anthropic-ai/claude-code` |
+| An Anthropic API key, or a paid Claude plan (Pro/Max) | the setup wizard asks which one the CLI uses. For a plan, run `claude` once to log in; the free plan cannot run it | API key: [console.anthropic.com](https://console.anthropic.com/) |
 | macOS | developed and used on macOS. On Linux, use the [Docker setup](docker.md) instead | — |
 
 If anything is missing, the launcher lists each gap with its install command and exits

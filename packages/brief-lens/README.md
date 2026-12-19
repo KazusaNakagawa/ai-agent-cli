@@ -29,10 +29,12 @@ API key from the OS keychain.
 
 ## Your data
 
-Everything is stored under the data home on your machine. The prompts sent to
-Claude, which include your holdings, journal entries and chat messages, go to
-Anthropic through the Claude Code CLI and are handled under your agreement
-with Anthropic. Integrations you turn on yourself (Notion, Discord, Brave
+brief-lens keeps its own data under the data home on your machine. Saved
+credentials go to the OS keychain (or `.env` in the data home as a fallback),
+and the Claude Code CLI keeps its own session transcripts under
+`~/.claude/projects/`. The prompts sent to Claude, which include your
+holdings, journal entries and chat messages, go to Anthropic through the
+Claude Code CLI and are handled under your agreement with Anthropic. Integrations you turn on yourself (Notion, Discord, Brave
 Search) receive what they need. brief-lens has no telemetry and sends nothing
 to its author.
 
