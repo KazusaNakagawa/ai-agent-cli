@@ -577,6 +577,8 @@ class JournalChatBody(BaseModel):
     days: int = Field(default=7, ge=1, le=31)
     image_path: str | None = None
     image_paths: list[str] = Field(default_factory=list, max_length=MAX_IMAGES_PER_MESSAGE)
+    # Conversation mode (#719): the question is a transcript, the answer is read aloud.
+    voice: bool = False
 
 
 def _gather_journal_context(days: int, max_chars: int | None = None) -> str:
@@ -633,13 +635,14 @@ def post_journal_chat(
     session_file = sessions_dir / today
 
     trusted_write_dirs = _safe_trusted_dirs(config.get_journal_chat_trusted_write_dirs())
+    turn_hint = VOICE_CONVERSATION_HINT if body.voice else None
     img_paths = _resolve_image_paths(body.image_paths, body.image_path)
     image_message: str | None = None
     if img_paths:
         image_message = _build_image_message(img_paths, body.question)
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs, turn_hint), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     else:
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs, turn_hint), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()

@@ -59,6 +59,11 @@ type Options = {
   answer: string
   /** True while an answer is being generated. */
   answering: boolean
+  /**
+   * Hold finished utterances without treating the assistant as busy, e.g.
+   * while the host still saves the answer that just finished.
+   */
+  sendBlocked?: boolean
   /** A finished spoken utterance to send as the next question. */
   onUtterance: (text: string) => void
   /**
@@ -91,6 +96,7 @@ export type UseVoiceConversation = {
 export function useVoiceConversation({
   answer,
   answering,
+  sendBlocked = false,
   onUtterance,
   onBargeIn,
   lang = "ja-JP",
@@ -291,13 +297,13 @@ export function useVoiceConversation({
   // Send the utterance once no answer is in flight (a barge-in cancel lands
   // on the next render).
   useEffect(() => {
-    if (pending === null || answering) return
+    if (pending === null || answering || sendBlocked) return
     setPending(null)
     const text = carryRef.current ? `${carryRef.current} ${pending}` : pending
     carryRef.current = null
     lastSentRef.current = text
     callbacksRef.current.onUtterance(text)
-  }, [pending, answering])
+  }, [pending, answering, sendBlocked])
 
   // Read the answer aloud as it streams.
   useEffect(() => {

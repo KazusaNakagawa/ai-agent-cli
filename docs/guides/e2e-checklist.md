@@ -48,7 +48,7 @@ message, when it is missing. Run the "when missing" check with it absent.
 | macOS `say` | speech audio (`speech.audio`) | ✓ | ✓ | L | Briefing completes without audio |
 | `caffeinate`, launchd | scheduled runs, sleep guard | ✓ | — | L | — |
 | Chrome / Edge | voice input in Q&A and Journal | ✓ | ✓ | ✓ | Other browsers do not show the mic button |
-| Chrome / Edge (recognition + speech synthesis) | Q&A conversation mode (#717) | ✓ | ✓ | ✓ | Without either API the conversation-mode button is not shown; a denied mic shows an error under the chat and turns the mode off |
+| Chrome / Edge (recognition + speech synthesis) | Q&A and Journal conversation mode (#717, #719) | ✓ | ✓ | ✓ | Without either API the conversation-mode button is not shown; a denied mic shows an error under the chat and turns the mode off |
 
 ## Run sheet
 
@@ -89,6 +89,7 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 **Journal**
 - [ ] Create, edit, delete, restore from trash (all ✓)
 - [ ] Brainstorm chat answers with recent entries as context (all ✓)
+- [ ] Conversation mode in Chrome/Edge: a spoken brainstorm question is answered aloud and the turn is saved to the entry; speaking over it cancels the answer without refilling the box or saving the turn; no button while the journal is empty (all ✓, with headphones)
 - [ ] Saving to `trusted_write_dirs` works (Clone/npx ✓ / Docker L: lost on recreate)
 - [ ] Sync to Notion when configured (all ✓)
 

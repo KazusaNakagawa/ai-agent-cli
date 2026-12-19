@@ -39,6 +39,8 @@ export type JournalChatJobStartOpts = {
   question: string
   imagePaths?: string[]
   targetEntryId: string | null
+  /** Conversation mode (#719): the question was spoken and the answer is read aloud. */
+  voice?: boolean
 }
 
 export type JournalChatJobContextValue = JournalChatJobState & {
@@ -235,6 +237,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
         body: JSON.stringify({
           question: opts.question,
           ...(opts.imagePaths?.length ? { image_paths: opts.imagePaths } : {}),
+          ...(opts.voice ? { voice: true } : {}),
         }),
       })
     } catch (e) {

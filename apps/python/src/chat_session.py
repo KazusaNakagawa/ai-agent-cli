@@ -41,6 +41,7 @@ def build_journal_cmd(
     journal_context: str,
     session_file: Path,
     trusted_write_dirs: list[str] | None = None,
+    turn_hint: str | None = None,
 ) -> list[str]:
     """Return claude CLI args for a journaling brainstorm session.
 
@@ -56,13 +57,20 @@ def build_journal_cmd(
     actually save output there instead of being silently denied. Applied on
     both resume and new sessions since the permission grant is a per-process
     CLI flag, not part of the persisted session.
+
+    ``turn_hint`` (#719, the conversation-mode hint) is sent on resume too, as
+    the only ``--append-system-prompt``; on a new session it is folded into the
+    journal context, since the CLI keeps only the last one.
     """
     name = journal_session_name_for(target_date)
     trust_flags = _trusted_write_flags(trusted_write_dirs)
 
     if session_file.exists():
         session_id = session_file.read_text().strip()
-        return ["claude", "--resume", session_id, "--name", name, *trust_flags]
+        cmd = ["claude", "--resume", session_id, "--name", name, *trust_flags]
+        if turn_hint:
+            cmd += ["--append-system-prompt", turn_hint]
+        return cmd
 
     session_id = str(uuid.uuid4())
     session_file.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +91,8 @@ def build_journal_cmd(
             "保存するときは、この中の絶対パスを指定してください:\n"
             + "\n".join(f"- {d}" for d in trusted_write_dirs)
         )
+    if turn_hint:
+        context += f"\n\n{turn_hint}"
     return [
         "claude",
         "--session-id", session_id,
