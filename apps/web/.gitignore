@@ -11,6 +11,8 @@
 
 # next.js
 /.next/
+# A second build or dev server beside a running one (NEXT_DIST_DIR=.next-<name>)
+/.next-*/
 /out/
 
 # production
