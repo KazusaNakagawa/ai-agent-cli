@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { ChatComposer } from "@/components/chat/ChatComposer"
 import { ChatMessageList } from "@/components/chat/ChatMessageList"
+import { VoiceModeButton, VoiceStatus } from "@/components/chat/VoiceMode"
 import { SessionExpiredCard } from "@/components/SessionExpiredCard"
 import { useChatJobState } from "@/lib/chatJobStore"
 import { useChatState, type ChatMessage } from "@/lib/chatStore"
@@ -11,6 +12,7 @@ import { useDraftPersistence } from "@/lib/hooks/useDraftPersistence"
 import { useNotionCredentials } from "@/lib/hooks/useNotionCredentials"
 import { useNotionSave } from "@/lib/hooks/useNotionSave"
 import { useSpeechRecognition } from "@/lib/hooks/useSpeechRecognition"
+import { useVoiceConversation } from "@/lib/hooks/useVoiceConversation"
 import { formatLocalDate } from "@/lib/utils"
 
 function today(): string {
@@ -102,26 +104,36 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
     [committedMessages, inFlightTurn],
   )
 
+  const startTurn = useCallback(
+    (question: string, imagePaths: string[] = [], voice = false) => {
+      setRetrying(false)
+      retriedRef.current = false
+      void chatJob.startJob({
+        question,
+        date: briefingDate ?? today(),
+        ...(imagePaths.length > 0 ? { image_paths: imagePaths } : {}),
+        ...(searchHistory ? { search_history: true } : {}),
+        ...(voice ? { voice: true } : {}),
+      })
+    },
+    [briefingDate, chatJob, searchHistory],
+  )
+
   const send = useCallback((imagePaths: string[] = []) => {
     const question = input.trim()
     if (!question || busy) return
     stopMic()
     setInput("")
-    setRetrying(false)
-    retriedRef.current = false
-    void chatJob.startJob({
-      question,
-      date: briefingDate ?? today(),
-      ...(imagePaths.length > 0 ? { image_paths: imagePaths } : {}),
-      ...(searchHistory ? { search_history: true } : {}),
-    })
-  }, [briefingDate, busy, chatJob, input, searchHistory, setInput, stopMic])
+    startTurn(question, imagePaths)
+  }, [busy, input, setInput, startTurn, stopMic])
 
   // Cancel: terminate the backend job, commit the partial answer as a
   // cancelled turn to chat history, restore the question into the textarea
   // for re-edit. We don't await DELETE — the user-facing UX should switch
   // immediately, the backend cleanup is best-effort.
-  const cancel = useCallback(() => {
+  // `keepTurn: false` drops the cancelled turn from the log (a spoken question
+  // that is about to be re-sent joined with what the user said next).
+  const cancel = useCallback(({ restoreInput = true, keepTurn = true } = {}) => {
     if (!busy) return
     const jobId = chatJob.jobId
     const question = chatJob.question
@@ -129,16 +141,42 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
     if (jobId) {
       void fetch(`/api/chat/${jobId}`, { method: "DELETE", cache: "no-store" })
     }
-    if (question) {
+    if (question && keepTurn) {
       setMessages((prev) => [
         ...prev,
         { role: "user", content: question },
         { role: "assistant", content: partial, cancelled: true },
       ])
-      setInput(question)
+      if (restoreInput) setInput(question)
     }
     chatJob.reset()
   }, [busy, chatJob, setInput, setMessages])
+
+  // Hands-free conversation (#717): a spoken utterance is sent as is, and
+  // speaking over the answer cancels it without touching the typed draft.
+  const voice = useVoiceConversation({
+    answer: chatJob.assistantContent,
+    answering: busy,
+    onUtterance: (text) => {
+      if (!busy) startTurn(text, [], true)
+    },
+    onBargeIn: ({ merged }) => cancel({ restoreInput: false, keepTurn: !merged }),
+  })
+  const voiceOn = voice.phase !== "off"
+  // The dictation mic and conversation mode each hold their own recognition
+  // session; only one may listen at a time.
+  const toggleVoice = () => {
+    if (voiceOn) {
+      voice.stop()
+      return
+    }
+    stopMic()
+    voice.start()
+  }
+  const toggleDictation = (prefix: string) => {
+    voice.stop()
+    toggleMic(prefix)
+  }
 
   // Watch the job for terminal transitions: retry once on stale_session,
   // otherwise commit the in-flight turn to chat history and reset the store.
@@ -156,6 +194,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
         date,
         searchHistory: retrySearchHistory,
         imagePaths: retryImagePaths = [],
+        voice: retryVoice,
       } = chatJob
       setRetrying(true)
       chatJob.reset()
@@ -165,6 +204,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
           date,
           ...(retryImagePaths.length > 0 ? { image_paths: retryImagePaths } : {}),
           ...(retrySearchHistory ? { search_history: true } : {}),
+          ...(retryVoice ? { voice: true } : {}),
         })
         .finally(() => {
           setRetrying(false)
@@ -179,6 +219,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
       error: chatJob.error,
       // The Notion save goes to the briefing that was asked about.
       date: chatJob.date || undefined,
+      ...(chatJob.voice ? { voice: true } : {}),
     }
     setMessages((prev) => [...prev, userMsg, assistantMsg])
     chatJob.reset()
@@ -218,15 +259,18 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
         fill={fill}
         onSuggest={setInput}
       />
+      {(voiceOn || voice.error) && (
+        <VoiceStatus phase={voice.phase} interim={voice.interim} error={voice.error} />
+      )}
       <ChatComposer
         input={input}
         setInput={setInput}
         busy={busy}
         supportsMic={supportsMic}
         listening={listening}
-        onToggleMic={toggleMic}
+        onToggleMic={toggleDictation}
         onSend={send}
-        onCancel={cancel}
+        onCancel={() => cancel()}
         onHistoryKeyDown={onHistoryKeyDown}
         placeholder={
           briefingDate && briefingDate !== today()
@@ -235,6 +279,9 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
         }
         searchHistory={searchHistory}
         onToggleSearchHistory={setSearchHistory}
+        extraControls={
+          voice.supported ? <VoiceModeButton active={voiceOn} onToggle={toggleVoice} /> : null
+        }
       />
     </div>
   )

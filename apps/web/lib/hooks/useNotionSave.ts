@@ -155,7 +155,8 @@ export function useNotionSave({
     for (let i = baselineRef.current; i < messages.length; i++) {
       const m = messages[i]
       // Skip failed / cancelled turns: there is no answer worth persisting.
-      if (m.role !== "assistant" || !m.content || m.error || m.cancelled) continue
+      // Spoken turns (#717) are often chatter; they stay saveable by hand.
+      if (m.role !== "assistant" || !m.content || m.error || m.cancelled || m.voice) continue
       if (autoSavedRef.current.has(i)) continue
       autoSavedRef.current.add(i)
       void saveToNotion(i)

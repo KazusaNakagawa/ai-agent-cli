@@ -1,6 +1,6 @@
 "use client"
 import { ArrowUp, Mic, Square } from "lucide-react"
-import { useEffect, useRef, type KeyboardEvent } from "react"
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { ImageAttachArea } from "@/components/ui/ImageAttachArea"
@@ -35,6 +35,8 @@ type Props = {
   searchHistory?: boolean
   onToggleSearchHistory?: (value: boolean) => void
   placeholder?: string
+  /** Extra buttons rendered right after the mic (Q&A's conversation mode). */
+  extraControls?: ReactNode
   /** Accessible name of the round send button. */
   sendLabel?: string
   cancelLabel?: string
@@ -65,6 +67,7 @@ export function ChatComposer({
   searchHistory = false,
   onToggleSearchHistory,
   placeholder = "Ask about today's briefing…",
+  extraControls,
   sendLabel = "Send",
   cancelLabel = "Cancel",
   sendDisabled = false,
@@ -167,6 +170,7 @@ export function ChatComposer({
               {listening ? <Square aria-hidden className="h-4 w-4" /> : <Mic aria-hidden className="h-4 w-4" />}
             </Button>
           )}
+          {extraControls}
           {onToggleSearchHistory && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <input
