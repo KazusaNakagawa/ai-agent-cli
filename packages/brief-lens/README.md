@@ -17,8 +17,26 @@ then starts the API and Web UI and opens your browser.
 
 - Node.js 18.18+ (19.x needs 19.8+)
 - [uv](https://docs.astral.sh/uv/)
-- [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI, logged in, on a paid Claude plan (Pro/Max)
+- [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI, plus one of:
+  - an Anthropic API key (pay per use, from [console.anthropic.com](https://console.anthropic.com/)), or
+  - your own login to the Claude Code CLI on a paid Claude plan (Pro/Max)
 - macOS. On Linux, use the [Docker setup](https://github.com/KazusaNakagawa/ai-agent-cli/blob/main/docs/guides/docker.md) instead
+
+The setup wizard asks which one to use; you can switch later in Settings.
+brief-lens never handles your Claude account login. It runs the unmodified
+`claude` CLI, which signs in through Anthropic's own flow, or passes it your
+API key from the OS keychain (or the `.env` fallback).
+
+## Your data
+
+brief-lens keeps its own data under the data home on your machine. Saved
+credentials go to the OS keychain (or `.env` in the data home as a fallback),
+and the Claude Code CLI keeps its own session transcripts under
+`~/.claude/projects/`. The prompts sent to Claude, which include your
+holdings, journal entries and chat messages, go to Anthropic through the
+Claude Code CLI and are handled under your agreement with Anthropic. Integrations you turn on yourself (Notion, Discord, Brave
+Search) receive what they need. brief-lens has no telemetry and sends nothing
+to its author.
 
 ## Options
 

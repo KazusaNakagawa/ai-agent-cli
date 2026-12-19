@@ -24,7 +24,8 @@ Options:
   -v, --version    Print the version and exit
   -h, --help       Show this help and exit
 
-Requires Node.js 18.18+ (19.x: 19.8+), uv, and a logged-in claude CLI (paid Claude plan).
+Requires Node.js 18.18+ (19.x: 19.8+), uv, and the claude CLI, used with either an
+Anthropic API key or your own login on a paid Claude plan (Pro/Max).
 `
 
 function parsePort(name, raw) {
