@@ -1,8 +1,10 @@
 "use client"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { CloseIcon } from "@/components/briefing/icons"
 import { ChatComposer } from "@/components/chat/ChatComposer"
+import { VoiceModeButton, VoiceStatus } from "@/components/chat/VoiceMode"
 import { JournalTurn } from "@/components/journal/JournalTurn"
 import { MarkdownView } from "@/components/ui/MarkdownView"
 import { useJournalChatJobState } from "@/lib/journalChatJobStore"
@@ -12,6 +14,7 @@ import { entryHeading } from "@/lib/journalTime"
 import { parseQaTranscript } from "@/lib/journalQa"
 import { useFollowTail } from "@/lib/hooks/useFollowTail"
 import { useSpeechRecognition } from "@/lib/hooks/useSpeechRecognition"
+import { useVoiceConversation } from "@/lib/hooks/useVoiceConversation"
 
 const HEADER_BTN =
   "rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
@@ -56,6 +59,7 @@ export function JournalScreen() {
     purgeEntry,
   } = useJournalNav()
 
+  const t = useT()
   const [question, setQuestion] = useState("")
   const { supportsMic, listening, toggle: toggleMic, stop: stopMic } = useSpeechRecognition({
     onTranscript: setQuestion,
@@ -105,25 +109,31 @@ export function JournalScreen() {
 
   // Called by ChatComposer, which holds the images and the send guards (empty
   // input, uploads still in flight).
+  const startBrainstorm = useCallback(
+    async (q: string, imagePaths: string[], voice = false) => {
+      brainstormEpoch.current = viewEpoch.current
+      followTail()
+      await job.startJob({
+        question: q,
+        // The composer clears its images on send, including when the job is later
+        // cancelled or fails — re-attaching images to a retyped question is a
+        // minor inconvenience compared to threading the outcome back.
+        imagePaths,
+        targetEntryId: journalChat.entryId,
+        ...(voice ? { voice: true } : {}),
+      })
+    },
+    // viewEpoch is a ref with a stable identity; listing it costs nothing.
+    [job, journalChat.entryId, followTail, viewEpoch],
+  )
+
   const brainstorm = useCallback(async (imagePaths: string[]) => {
     const q = question.trim()
     if (!q || brainstorming) return
     stopMic()
     setQuestion("")
-    brainstormEpoch.current = viewEpoch.current
-    followTail()
-    await job.startJob({
-      question: q,
-      // The composer clears its images on send, including when the job is later
-      // cancelled or fails — re-attaching images to a retyped question is a
-      // minor inconvenience compared to threading the outcome back.
-      imagePaths,
-      targetEntryId: journalChat.entryId,
-    })
-    // viewEpoch is a ref (stable identity) read only for its .current value at
-    // call time, so it's intentionally omitted from the dependency array.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question, brainstorming, job, journalChat.entryId, followTail, stopMic])
+    await startBrainstorm(q, imagePaths)
+  }, [question, brainstorming, startBrainstorm, stopMic])
 
   // Save the typed text as a plain entry, without calling Claude: a new entry
   // from + New, or an append to the entry that is open. This is also the only
@@ -149,7 +159,7 @@ export function JournalScreen() {
             body: JSON.stringify({ content: text }),
           })
       if (!res.ok) {
-        setSaveError(`Save failed (HTTP ${res.status})`)
+        setSaveError(t("journal.saveFailedStatus", { status: res.status }))
         return
       }
       const entryId = target ?? ((await res.json()) as { id: string }).id
@@ -158,11 +168,11 @@ export function JournalScreen() {
       await loadDates()
       await loadEntry(entryId)
     } catch (e) {
-      setSaveError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)
+      setSaveError(t("journal.saveFailedError", { error: e instanceof Error ? e.message : String(e) }))
     } finally {
       setSaving(false)
     }
-  }, [question, saving, brainstorming, journalChat.entryId, stopMic, loadDates, loadEntry])
+  }, [question, saving, brainstorming, journalChat.entryId, stopMic, loadDates, loadEntry, t])
 
   // A brainstorm reads recent entries, so with none it can only fail; point
   // the user at Save instead of letting them hit that error. Only after the
@@ -178,6 +188,41 @@ export function JournalScreen() {
     job.cancelJob()
     setQuestion(q)
   }, [job])
+
+  // Hands-free conversation (#719), shared with Q&A. A finished turn is saved
+  // to the entry like a typed one; the next spoken question waits until that
+  // save is done ("done" lasts until JournalChatBridge resets the job), or the
+  // bridge's reset would wipe the new job. A barge-in cancels without putting
+  // the question back in the box; a cancelled brainstorm is never saved.
+  const voice = useVoiceConversation({
+    answer: job.assistantContent,
+    answering: brainstorming,
+    sendBlocked: job.status === "done",
+    onUtterance: (text) => {
+      if (!brainstorming) void startBrainstorm(text, [], true)
+    },
+    onBargeIn: () => job.cancelJob(),
+  })
+  const voiceOn = voice.phase !== "off"
+  const toggleVoice = () => {
+    if (voiceOn) {
+      voice.stop()
+      return
+    }
+    stopMic()
+    voice.start()
+  }
+  const toggleDictation = (prefix: string) => {
+    voice.stop()
+    toggleMic(prefix)
+  }
+  // The composer is gone with the panel or in a trash preview; stop listening
+  // rather than send speech from a hidden box.
+  const composerHidden = !panelOpen || Boolean(trashPreview)
+  const stopVoice = voice.stop
+  useEffect(() => {
+    if (composerHidden) stopVoice()
+  }, [composerHidden, stopVoice])
 
   // Esc cancels the in-flight brainstorm (matches Q&A ChatForm behavior).
   useEffect(() => {
@@ -196,7 +241,7 @@ export function JournalScreen() {
   if (!panelOpen) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Select an entry or click + New to get started.
+        {t("journal.selectEntry")}
       </div>
     )
   }
@@ -212,10 +257,10 @@ export function JournalScreen() {
       {/* Panel header */}
       <div className="flex items-center justify-between border-b px-4 py-2">
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          {!trashPreview && !(composing && !selected) && <span>Journal</span>}
+          {!trashPreview && !(composing && !selected) && <span>{t("nav.journal")}</span>}
           {trashPreview ? (
             <>
-              <span className="font-medium text-destructive">Trash</span>
+              <span className="font-medium text-destructive">{t("journal.trash")}</span>
               <span>
                 {entryHeading(trashPreview, trashMeta)}
               </span>
@@ -224,7 +269,7 @@ export function JournalScreen() {
               )}
             </>
           ) : composing && !selected ? (
-            <span className="font-medium">New entry</span>
+            <span className="font-medium">{t("journal.newEntry")}</span>
           ) : (
             <>
               <span>
@@ -240,12 +285,12 @@ export function JournalScreen() {
                   rel="noreferrer"
                   className="text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  Synced to Notion ↗
+                  {t("journal.synced")}
                 </a>
               ) : (
                 selectedMeta && (
-                  <span data-tip="Syncs automatically once NOTION_DATABASE_ID_JOURNAL is configured">
-                    Not synced to Notion
+                  <span data-tip={t("journal.syncTip")}>
+                    {t("journal.notSynced")}
                   </span>
                 )
               )}
@@ -260,20 +305,20 @@ export function JournalScreen() {
                 onClick={() => void restoreEntry(trashPreview)}
                 className="rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
-                Restore
+                {t("journal.restore")}
               </button>
               <button
                 type="button"
                 onClick={() => void purgeEntry(trashPreview)}
                 className="rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
               >
-                Delete
+                {t("common.delete")}
               </button>
             </>
           )}
           <button
             onClick={closePanel}
-            aria-label="Close panel"
+            aria-label={t("briefing.closePanel")}
             className={HEADER_BTN}
           >
             <CloseIcon />
@@ -303,7 +348,7 @@ export function JournalScreen() {
           trashContent ? (
             <EntryBody md={trashContent} />
           ) : (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           )
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -328,25 +373,36 @@ export function JournalScreen() {
       {/* Brainstorm with Claude */}
       {!trashPreview && (
         <div className="border-t px-4 pb-4 pt-3">
+          {(voiceOn || voice.error) && (
+            <div className="pb-2">
+              <VoiceStatus phase={voice.phase} interim={voice.interim} error={voice.error} />
+            </div>
+          )}
           <ChatComposer
             input={question}
             setInput={setQuestion}
             busy={brainstorming}
             supportsMic={supportsMic}
             listening={listening}
-            onToggleMic={toggleMic}
+            onToggleMic={toggleDictation}
             onSend={(imagePaths) => void brainstorm(imagePaths)}
             onCancel={cancelBrainstorm}
             placeholder={
               journalEmpty
-                ? "Write what happened today, then Save."
-                : "e.g. What should I focus on next based on this week?"
+                ? t("journal.placeholderEmpty")
+                : t("journal.placeholder")
             }
-            sendLabel="Brainstorm"
-            cancelLabel="Stop"
+            sendLabel={t("journal.brainstorm")}
+            cancelLabel={t("journal.stop")}
             sendDisabled={journalEmpty}
+            extraControls={
+              // A brainstorm needs recent entries, so there is nothing to talk over yet.
+              voice.supported && !journalEmpty ? (
+                <VoiceModeButton active={voiceOn} onToggle={toggleVoice} />
+              ) : null
+            }
             secondaryAction={{
-              label: saving ? "Saving…" : "Save",
+              label: saving ? t("save.saving") : t("common.save"),
               onClick: () => void saveEntry(),
               disabled: saving,
             }}
@@ -356,7 +412,7 @@ export function JournalScreen() {
               className="mx-auto max-w-3xl px-3 pt-2 text-xs text-muted-foreground"
               data-testid="journal-empty-hint"
             >
-              Your journal is empty. Save a first entry — Brainstorm works from your recent entries.
+              {t("journal.emptyHint")}
             </p>
           )}
           {saveError && (

@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { UsageBarChart } from "@/components/UsageBarChart"
 import { UsageTrendChart } from "@/components/UsageTrendChart"
 import { formatLocalDate } from "@/lib/utils"
@@ -14,11 +15,8 @@ import {
   UsageDailySummary,
   UsageDatesResponse,
   UsageDayResponse,
-  USAGE_CHART_METRIC_LABELS,
-  USAGE_FIELD_LABELS,
   USAGE_FIELD_ORDER,
   UsageRange,
-  USAGE_RANGE_LABELS,
   UsageRecord,
   UsageSummaryResponse,
 } from "@/lib/usage-types"
@@ -34,6 +32,7 @@ const METRICS: UsageChartMetric[] = [
 ]
 
 export function UsageDashboard() {
+  const t = useT()
   // `null` = dates request still in flight; `[]` = loaded but no logs.
   const [dates, setDates] = useState<string[] | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
@@ -109,7 +108,7 @@ export function UsageDashboard() {
   if (error) {
     return (
       <p data-testid="usage-error" className="text-sm text-destructive">
-        Failed to load usage data: {error}
+        {t("usage.loadFailed", { error })}
       </p>
     )
   }
@@ -117,7 +116,7 @@ export function UsageDashboard() {
   if (dates === null) {
     return (
       <p data-testid="usage-dates-loading" className="text-sm text-muted-foreground">
-        Loading usage dates…
+        {t("usage.loadingDates")}
       </p>
     )
   }
@@ -125,7 +124,7 @@ export function UsageDashboard() {
   if (dates.length === 0) {
     return (
       <p data-testid="usage-no-dates" className="text-sm text-muted-foreground">
-        No usage logs found.
+        {t("usage.noLogs")}
       </p>
     )
   }
@@ -138,7 +137,7 @@ export function UsageDashboard() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
-          Date
+          {t("chart.date")}
           <select
             data-testid="usage-date-select"
             value={selectedDate ?? ""}
@@ -153,7 +152,7 @@ export function UsageDashboard() {
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm">
-          Metric
+          {t("chart.metric")}
           <select
             data-testid="usage-metric-select"
             value={metric}
@@ -162,7 +161,7 @@ export function UsageDashboard() {
           >
             {METRICS.map((m) => (
               <option key={m} value={m}>
-                {USAGE_CHART_METRIC_LABELS[m]}
+                {t(`usage.metric.${m}`)}
               </option>
             ))}
           </select>
@@ -171,11 +170,11 @@ export function UsageDashboard() {
 
       <section className="space-y-1">
         <h3 className="text-sm font-medium text-muted-foreground">
-          Per run ({selectedDate}) — {USAGE_CHART_METRIC_LABELS[metric]}
+          {t("usage.perRun", { date: selectedDate ?? "", metric: t(`usage.metric.${metric}`) })}
         </h3>
         {loading ? (
           <p data-testid="usage-loading" className="text-sm text-muted-foreground">
-            Loading…
+            {t("common.loading")}
           </p>
         ) : (
           <UsageBarChart
@@ -193,22 +192,22 @@ export function UsageDashboard() {
       <section className="space-y-3 rounded-md border p-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <label className="flex items-center gap-2 text-sm">
-            Range
+            {t("chart.range")}
             <select
               data-testid="usage-range-select"
               value={range}
               onChange={(e) => setRange(e.target.value as UsageRange)}
               className="rounded-md border bg-background px-2 py-1 text-sm"
             >
-              {(Object.keys(USAGE_RANGE_LABELS) as UsageRange[]).map((r) => (
+              {(["7d", "30d", "all"] as UsageRange[]).map((r) => (
                 <option key={r} value={r}>
-                  {USAGE_RANGE_LABELS[r]}
+                  {t(`chart.range.${r}`)}
                 </option>
               ))}
             </select>
           </label>
           <p className="text-xs text-muted-foreground">
-            Applies to the totals and trend below — the per-run chart above follows Date.
+            {t("usage.rangeNote")}
           </p>
         </div>
 
@@ -217,10 +216,10 @@ export function UsageDashboard() {
           className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4"
         >
           {[
-            ["Total cost", formatMetricValue("cost_usd", totals.cost_usd)],
-            ["Total tokens", formatCount(totals.tokens)],
-            ["Calls", formatCount(totals.calls)],
-            ["Days logged", formatCount(totals.days)],
+            [t("usage.totalCost"), formatMetricValue("cost_usd", totals.cost_usd)],
+            [t("usage.totalTokens"), formatCount(totals.tokens)],
+            [t("usage.calls"), formatCount(totals.calls)],
+            [t("usage.daysLogged"), formatCount(totals.days)],
           ].map(([label, value]) => (
             <div key={label} className="flex justify-between gap-2">
               <dt className="text-muted-foreground">{label}</dt>
@@ -231,12 +230,15 @@ export function UsageDashboard() {
 
         {visibleSummary.length === 0 ? (
           <p data-testid="usage-range-empty" className="text-sm text-muted-foreground">
-            No days in this range.
+            {t("usage.noDays")}
           </p>
         ) : metric !== "all" ? (
           <div className="space-y-1">
             <h3 className="text-sm font-medium text-muted-foreground">
-              Daily trend ({USAGE_RANGE_LABELS[range]}) — {USAGE_CHART_METRIC_LABELS[metric]}
+              {t("usage.dailyTrend", {
+                range: t(`chart.range.${range}`),
+                metric: t(`usage.metric.${metric}`),
+              })}
             </h3>
             <UsageTrendChart summary={visibleSummary} metric={metric} />
           </div>
@@ -251,7 +253,7 @@ export function UsageDashboard() {
           >
             {USAGE_FIELD_ORDER.map((key) => (
               <div key={key} className="flex justify-between gap-2">
-                <dt className="text-muted-foreground">{USAGE_FIELD_LABELS[key]}</dt>
+                <dt className="text-muted-foreground">{t(`usage.field.${key}`)}</dt>
                 <dd className="font-medium">
                   {formatUsageField(key, activeRecord[key])}
                 </dd>
@@ -260,7 +262,7 @@ export function UsageDashboard() {
           </dl>
         ) : (
           <p data-testid="usage-detail-hint" className="text-sm text-muted-foreground">
-            Hover or focus a bar to see its details.
+            {t("usage.hint")}
           </p>
         )}
       </div>

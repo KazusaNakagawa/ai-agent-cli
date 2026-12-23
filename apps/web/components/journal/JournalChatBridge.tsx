@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useRef } from "react"
 
+import { useStableT } from "@/components/I18nProvider"
+
 import { formatQaBlock } from "@/lib/journalQa"
 import { useJournalChatJobState } from "@/lib/journalChatJobStore"
 import { useJournalChatState } from "@/lib/journalChatStore"
@@ -13,6 +15,7 @@ import { useJournalNav } from "@/lib/journalNavStore"
  * navigated to another page. Renders nothing.
  */
 export function JournalChatBridge(): null {
+  const t = useStableT()
   const job = useJournalChatJobState()
   const journalChat = useJournalChatState()
   const { loadDates } = useJournalNav()
@@ -45,13 +48,13 @@ export function JournalChatBridge(): null {
               body: JSON.stringify({ content: qaBlock, item: question.slice(0, 20) }),
             })
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Auto-save network error")
+        setError(e instanceof Error ? e.message : t("journal.autoSaveNetwork"))
         processing.current.delete(jobId)
         return
       }
       if (!saveRes.ok) {
         const body = await saveRes.text().catch(() => "")
-        setError(`Auto-save failed (HTTP ${saveRes.status}): ${body}`)
+        setError(t("journal.autoSaveFailed", { status: saveRes.status, body }))
         processing.current.delete(jobId)
         return
       }
@@ -68,7 +71,7 @@ export function JournalChatBridge(): null {
       void loadDates()
       processing.current.delete(jobId)
     })()
-  }, [
+  }, [t,
     status,
     jobId,
     question,

@@ -3,6 +3,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { JournalSidebarList } from "@/components/journal/JournalSidebarList"
 import { FileTree } from "@/components/workspace/FileTree"
 import { ResizeHandle } from "@/components/ResizeHandle"
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils"
 
 export function Sidebar() {
   const pathname = usePathname()
+  const t = useT()
   const items = serviceForPath(pathname).items
   const onWorkspace =
     pathname === "/workspace" || pathname.startsWith("/workspace/")
@@ -119,8 +121,8 @@ export function Sidebar() {
           type="button"
           onClick={toggle}
           aria-expanded={!collapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          data-tip={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={t(collapsed ? "sidebar.expand" : "sidebar.collapse")}
+          data-tip={t(collapsed ? "sidebar.expand" : "sidebar.collapse")}
           data-testid="sidebar-toggle"
           className="rounded-md p-1 text-sm text-muted-foreground transition-colors hover:bg-accent/50"
         >
@@ -138,8 +140,8 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                data-tip={item.label}
-                aria-label={item.label}
+                data-tip={t(item.labelKey)}
+                aria-label={t(item.labelKey)}
                 data-sidebar-row
                 data-testid={`nav-${item.href.slice(1)}`}
                 className={cn(
@@ -150,11 +152,11 @@ export function Sidebar() {
                 )}
               >
                 <item.icon aria-hidden className="h-4 w-4 shrink-0" />
-                <span data-sidebar-label>{item.label}</span>
+                <span data-sidebar-label>{t(item.labelKey)}</span>
                 {showRunDot && (
                   <span
                     data-testid="sidebar-run-dot"
-                    aria-label="Background job in progress"
+                    aria-label={t("sidebar.runInProgress")}
                     className="ml-auto h-2 w-2 shrink-0 rounded-full bg-primary"
                   />
                 )}
@@ -182,7 +184,7 @@ export function Sidebar() {
       {!collapsed && (
         <ResizeHandle
           onPointerDown={onResizeStart}
-          ariaLabel="Resize sidebar"
+          ariaLabel={t("sidebar.resize")}
           data-testid="sidebar-resizer"
         />
       )}

@@ -125,6 +125,9 @@ img { max-width: 100%; height: auto; }
 }
 .nav__link:hover { background: var(--bg-hover); color: var(--fg); text-decoration: none; }
 .nav__link[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav__hits { list-style: none; margin: 0 0 6px 18px; padding: 0; border-left: 1px solid var(--border); }
+.nav__hit { display: block; padding: 3px 10px; font-size: 12.5px; line-height: 1.5; color: var(--fg-muted); }
+.nav__hit:hover { color: var(--accent); }
 .nav__empty { padding: 4px 20px; font-size: 13px; color: var(--fg-subtle); }
 
 .sidebar__footer {

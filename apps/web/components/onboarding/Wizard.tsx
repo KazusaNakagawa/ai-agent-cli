@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
+import { LanguageSwitch } from "@/components/LanguageSwitch"
 import { Button } from "@/components/ui/button"
 import { BriefingConfig } from "@/lib/config-types"
 import { browserTimeZone, fetchTimeZone, saveTimeZone } from "@/lib/timezone"
@@ -32,6 +34,10 @@ const INITIAL: WizardData = {
 }
 
 type Step = 1 | 2 | 3 | 4
+
+// Stored instead of translated text so the load effect does not depend on
+// the locale; translated when rendered.
+const NETWORK_ERROR = "\u0000network"
 
 type Props = {
   // Re-run from Config → Setup. The onboarded flag is never cleared: "/"
@@ -66,6 +72,7 @@ async function loadOriginal(): Promise<Original> {
 }
 
 export function Wizard({ rerun = false }: Props) {
+  const t = useT()
   const [step, setStep] = useState<Step>(1)
   // Furthest step reached: Step 1 saved the auth mode once we got to 2, and
   // Step 2 saved the config once we got to 3.
@@ -106,7 +113,7 @@ export function Wizard({ rerun = false }: Props) {
         })
       },
       (e: unknown) => {
-        if (active) setLoadError(e instanceof Error ? e.message : "Network error")
+        if (active) setLoadError(e instanceof Error ? e.message : NETWORK_ERROR)
       },
     )
     return () => {
@@ -131,7 +138,7 @@ export function Wizard({ rerun = false }: Props) {
       }
       window.location.assign("/portfolio")
     } catch (e) {
-      setCancelError(e instanceof Error ? e.message : "Network error")
+      setCancelError(e instanceof Error ? e.message : t("common.networkError"))
       setCancelling(false)
     }
   }
@@ -146,7 +153,7 @@ export function Wizard({ rerun = false }: Props) {
       await seedDefaults()
       await markOnboarded()
     } catch (e) {
-      setSkipError(e instanceof Error ? e.message : "Network error")
+      setSkipError(e instanceof Error ? e.message : t("common.networkError"))
       setSkipping(false)
     }
   }
@@ -165,7 +172,7 @@ export function Wizard({ rerun = false }: Props) {
     <div className="w-full max-w-xl space-y-2" data-testid="wizard">
       {rerun && (
         <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-          <span>Re-running setup. Cancel restores the auth mode, time zone and portfolio saved before.</span>
+          <span>{t("wizard.rerunNote")}</span>
           <Button
             variant="ghost"
             size="sm"
@@ -173,23 +180,27 @@ export function Wizard({ rerun = false }: Props) {
             disabled={cancelling}
             data-testid="wizard-cancel-rerun"
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
         </div>
       )}
-      {!rerun && !confirmSkip && (
-        <div className="flex justify-end">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setConfirmSkip(true)}
-            disabled={stepBusy}
-            data-testid="wizard-skip"
-          >
-            Skip setup
-          </Button>
-        </div>
-      )}
+      {/* The wizard has no sidebar, so the language can be picked here. */}
+      <div className="flex items-center justify-between gap-2">
+        <LanguageSwitch />
+        {!rerun && !confirmSkip && (
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setConfirmSkip(true)}
+              disabled={stepBusy}
+              data-testid="wizard-skip"
+            >
+              {t("wizard.skip")}
+            </Button>
+          </div>
+        )}
+      </div>
       {!rerun && confirmSkip && (
         <div
           className="space-y-2 rounded-md border p-3 text-sm"
@@ -197,9 +208,9 @@ export function Wizard({ rerun = false }: Props) {
         >
           <p>
             {reached >= 2
-              ? "Skip the remaining steps? What you already saved stays, and anything not set up yet starts from the default settings."
-              : "Skip setup and start with the default settings?"}{" "}
-            You can change them later in Config → Setup, or run this wizard again from there.
+              ? t("wizard.skipRemaining")
+              : t("wizard.skipAll")}{" "}
+            {t("wizard.skipLater")}
           </p>
           {skipError && (
             <p role="alert" className="text-destructive" data-testid="wizard-skip-error">
@@ -217,7 +228,7 @@ export function Wizard({ rerun = false }: Props) {
               disabled={skipping}
               data-testid="wizard-skip-dismiss"
             >
-              Continue setup
+              {t("wizard.continue")}
             </Button>
             <Button
               size="sm"
@@ -225,7 +236,7 @@ export function Wizard({ rerun = false }: Props) {
               disabled={skipping}
               data-testid="wizard-skip-confirm"
             >
-              {skipping ? "..." : "Skip setup"}
+              {skipping ? "..." : t("wizard.skip")}
             </Button>
           </div>
         </div>
@@ -237,10 +248,12 @@ export function Wizard({ rerun = false }: Props) {
       )}
       {loadError ? (
         <p role="alert" className="text-sm text-destructive" data-testid="wizard-load-error">
-          Could not load the current settings: {loadError}
+          {t("wizard.loadError", {
+            error: loadError === NETWORK_ERROR ? t("common.networkError") : loadError,
+          })}
         </p>
       ) : loading ? (
-        <p className="text-sm text-muted-foreground">Loading current settings…</p>
+        <p className="text-sm text-muted-foreground">{t("wizard.loadingSettings")}</p>
       ) : (
         // Hidden, not unmounted, while the skip is confirmed: the step can't
         // be submitted underneath it, and "Continue setup" brings back what

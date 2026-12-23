@@ -48,6 +48,7 @@ message, when it is missing. Run the "when missing" check with it absent.
 | macOS `say` | speech audio (`speech.audio`) | ✓ | ✓ | L | Briefing completes without audio |
 | `caffeinate`, launchd | scheduled runs, sleep guard | ✓ | — | L | — |
 | Chrome / Edge | voice input in Q&A and Journal | ✓ | ✓ | ✓ | Other browsers do not show the mic button |
+| Chrome / Edge (recognition + speech synthesis) | Q&A and Journal conversation mode (#717, #719) | ✓ | ✓ | ✓ | Without either API the conversation-mode button is not shown; a denied mic shows an error under the chat and turns the mode off |
 
 ## Run sheet
 
@@ -75,6 +76,9 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 - [ ] Speech audio produced when `speech.audio` is on (Clone/npx ✓ / Docker L)
 - [ ] With `config/investment_policy.json`, the holdings section names a sell condition when today's news touches it and the FX block shows the policy level verdict; without the file the briefing is unchanged (all ✓)
 
+**Language**
+- [ ] Config → Appearance switches the whole UI between English and 日本語, and the choice survives a reload; a browser set to Japanese starts in Japanese (all ✓)
+
 **Q&A chat**
 - [ ] Question about today's briefing streams an answer (all ✓)
 - [ ] Image attachment (paste, drop and picker) is answered (all ✓)
@@ -83,10 +87,12 @@ Environments: Clone / npx / Docker — checked on YYYY-MM-DD
 - [ ] "Save to Notion" creates the page and the local copy (all ✓)
 - [ ] Reload during an answer, then return: the answer resumes (all ✓)
 - [ ] Voice input in Chrome/Edge (all ✓)
+- [ ] Conversation mode in Chrome/Edge: a spoken question is sent, the answer is read aloud sentence by sentence, and speaking over it stops the audio and cancels the answer (all ✓, with headphones). The answer is short and spoken-style, and spoken turns are not auto-saved to Notion; the save button still works. A short pause mid-sentence does not split the question in two
 
 **Journal**
 - [ ] Create, edit, delete, restore from trash (all ✓)
 - [ ] Brainstorm chat answers with recent entries as context (all ✓)
+- [ ] Conversation mode in Chrome/Edge: a spoken brainstorm question is answered aloud and the turn is saved to the entry; speaking over it cancels the answer without refilling the box or saving the turn; no button while the journal is empty (all ✓, with headphones)
 - [ ] Saving to `trusted_write_dirs` works (Clone/npx ✓ / Docker L: lost on recreate)
 - [ ] Sync to Notion when configured (all ✓)
 

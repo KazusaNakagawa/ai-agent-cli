@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { TOOLTIP_DELAY_MS, TooltipLayer } from "@/components/ui/TooltipLayer"
@@ -75,5 +76,91 @@ describe("TooltipLayer", () => {
       dismiss()
       expect(screen.queryByRole("tooltip")).toBeNull()
     }
+  })
+
+  // #721: a toggle whose tip depends on its state.
+  function Toggle() {
+    const [on, setOn] = useState(false)
+    return (
+      <button data-tip={on ? "Stop" : "Start"} onClick={() => setOn((v) => !v)}>
+        toggle
+      </button>
+    )
+  }
+
+  it("shows the new text after a toggle is clicked (pointerdown, focus, then click)", () => {
+    render(
+      <>
+        <TooltipLayer />
+        <Toggle />
+      </>,
+    )
+    const button = screen.getByRole("button")
+    fireEvent.pointerOver(button)
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Start")
+
+    // The order a real click delivers: the tip is re-armed on focus, before
+    // onClick changes the state.
+    fireEvent.pointerDown(button)
+    fireEvent.focusIn(button)
+    fireEvent.click(button)
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Stop")
+
+    fireEvent.pointerDown(button)
+    fireEvent.focusIn(button)
+    fireEvent.click(button)
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Start")
+  })
+
+  function Tipped({ tip }: { tip?: string }) {
+    return (
+      <>
+        <TooltipLayer />
+        <button data-tip={tip}>b</button>
+      </>
+    )
+  }
+
+  it("follows a data-tip change while the tooltip is shown", async () => {
+    const { rerender } = render(<Tipped tip="one" />)
+    fireEvent.pointerOver(screen.getByRole("button"))
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+    expect(screen.getByRole("tooltip")).toHaveTextContent("one")
+    rerender(<Tipped tip="two" />)
+    // MutationObserver callbacks run as microtasks.
+    await act(async () => {})
+    expect(screen.getByRole("tooltip")).toHaveTextContent("two")
+  })
+
+  it("hides when data-tip is emptied or removed while shown", async () => {
+    for (const next of ["", undefined]) {
+      const { rerender, unmount } = render(<Tipped tip="one" />)
+      fireEvent.pointerOver(screen.getByRole("button"))
+      act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+      expect(screen.getByRole("tooltip")).toBeInTheDocument()
+      rerender(<Tipped tip={next} />)
+      await act(async () => {})
+      expect(screen.queryByRole("tooltip")).toBeNull()
+      unmount()
+    }
+  })
+
+  it("uses the text current when the delay ends, not when it started", () => {
+    const { rerender } = render(<Tipped tip="early" />)
+    fireEvent.pointerOver(screen.getByRole("button"))
+    rerender(<Tipped tip="late" />)
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+    expect(screen.getByRole("tooltip")).toHaveTextContent("late")
+  })
+
+  it("does not show if data-tip was emptied during the delay", () => {
+    const { rerender } = render(<Tipped tip="early" />)
+    fireEvent.pointerOver(screen.getByRole("button"))
+    rerender(<Tipped tip="" />)
+    act(() => vi.advanceTimersByTime(TOOLTIP_DELAY_MS))
+    expect(screen.queryByRole("tooltip")).toBeNull()
   })
 })

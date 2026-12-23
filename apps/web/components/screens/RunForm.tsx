@@ -2,6 +2,7 @@
 import { CircleCheck, TriangleAlert } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { SessionExpiredCard } from "@/components/SessionExpiredCard"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,6 +19,7 @@ function fmtTs(ts: string | null | undefined): string | null {
 }
 
 export function RunForm() {
+  const t = useT()
   const [dryRunChoice, setDryRunChoice] = useState(false)
   const {
     jobId,
@@ -60,9 +62,9 @@ export function RunForm() {
               data-testid="dry-run-checkbox"
             />
             <span>
-              Dry run
+              {t("run.dryRun")}
               <span className="ml-2 text-xs text-muted-foreground">
-                Validates credentials and exits without calling Claude / Discord / Notion.
+                {t("run.dryRunHint")}
               </span>
             </span>
           </label>
@@ -72,7 +74,7 @@ export function RunForm() {
             disabled={busy}
             data-testid="run-button"
           >
-            {busy ? "Running…" : "Run briefing"}
+            {busy ? t("run.running") : t("run.run")}
           </Button>
         </CardContent>
       </Card>
@@ -81,7 +83,7 @@ export function RunForm() {
         <Card>
           <CardContent className="space-y-2 pt-6 text-sm">
             <p className="flex items-center gap-2">
-              <span className="font-medium">Status:</span>
+              <span className="font-medium">{t("step4.status")}</span>
               <span data-testid="job-status">{status}</span>
               {(status === "pending" || status === "running") && (
                 <LoadingDots label="" data-testid="job-running" />
@@ -92,7 +94,7 @@ export function RunForm() {
               )}
             </p>
             <p className="text-xs text-muted-foreground">
-              Job id: <code className="font-mono">{jobId}</code>
+              {t("step4.jobId")} <code className="font-mono">{jobId}</code>
               {dryRun && (
                 <span className="ml-2 rounded bg-muted px-1 py-0.5 text-[10px]">
                   dry_run
@@ -101,12 +103,12 @@ export function RunForm() {
             </p>
             {started && (
               <p>
-                <span className="font-medium">Started:</span> {started}
+                <span className="font-medium">{t("run.started")}</span> {started}
               </p>
             )}
             {finished && (
               <p data-testid="finished-at">
-                <span className="font-medium">Finished:</span> {finished}
+                <span className="font-medium">{t("run.finished")}</span> {finished}
               </p>
             )}
           </CardContent>

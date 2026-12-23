@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown"
 import rehypeSanitize from "rehype-sanitize"
 import remarkGfm from "remark-gfm"
 
+import { useT } from "@/components/I18nProvider"
 import { extractToc, rehypeHeadingIds, sanitizeSchema } from "@/lib/briefing-toc"
 import { BriefingFile, briefingTypeLabel } from "@/lib/briefing-types"
 import { cn } from "@/lib/utils"
@@ -77,6 +78,7 @@ export function BriefingPanel({
   onToggleFullSize,
   onClose,
 }: BriefingPanelProps) {
+  const t = useT()
   const [tocVisible, setTocVisible] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
 
@@ -94,7 +96,7 @@ export function BriefingPanel({
       {/* Panel header */}
       <div className="flex items-center justify-between border-b px-4 py-2">
         <div className="flex gap-3 text-xs text-muted-foreground">
-          <span data-testid="panel-type">{briefingTypeLabel(file.type)}</span>
+          <span data-testid="panel-type">{briefingTypeLabel(file.type, t)}</span>
           <span data-testid="panel-date">{file.date}</span>
           <span data-testid="panel-size">{(file.size / 1024).toFixed(1)} KB</span>
         </div>
@@ -103,20 +105,20 @@ export function BriefingPanel({
             <button
               data-testid="panel-toc-btn"
               onClick={() => setTocVisible((v) => !v)}
-              aria-label="Toggle table of contents"
+              aria-label={t("briefing.toggleToc")}
               className={cn(
                 "rounded p-1 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 tocVisible && "bg-accent text-accent-foreground",
               )}
             >
-              目次
+              {t("briefing.toc")}
             </button>
           )}
           {onToggleFullSize && (
             <button
               data-testid="panel-fullsize-btn"
               onClick={onToggleFullSize}
-              aria-label={fullSize ? "Collapse" : "Full size"}
+              aria-label={fullSize ? t("briefing.collapse") : t("briefing.fullSize")}
               className={HEADER_BTN}
             >
               {fullSize ? <CompressIcon /> : <ExpandIcon />}
@@ -126,7 +128,7 @@ export function BriefingPanel({
             <button
               data-testid="panel-close-btn"
               onClick={onClose}
-              aria-label="Close panel"
+              aria-label={t("briefing.closePanel")}
               className={HEADER_BTN}
             >
               <CloseIcon />
@@ -145,11 +147,11 @@ export function BriefingPanel({
         <div ref={bodyRef} className="h-full overflow-y-auto px-4 py-4 pr-6">
           {loading ? (
             <p data-testid="briefing-content-loading" className="text-sm text-muted-foreground">
-              Loading…
+              {t("common.loading")}
             </p>
           ) : error !== null ? (
             <p data-testid="briefing-content-error" className="text-sm text-destructive">
-              Failed to load content: {error}
+              {t("briefing.contentFailed", { error })}
             </p>
           ) : content !== null ? (
             <div data-testid="briefing-content" className={PROSE_CLASS}>

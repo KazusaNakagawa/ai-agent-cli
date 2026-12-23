@@ -5,6 +5,9 @@
  * of contents, heading anchors, copy buttons and the previous/next pager from
  * the single NAV list below, so adding a page means one entry here.
  *
+ * The sidebar search reads search-index.js, which is generated: after editing
+ * any page, run `python3 scripts/build_guide_index.py` (a test checks this).
+ *
  * DOM is built with createElement/textContent only (never innerHTML with
  * page-derived text), and heading ids are URL-encoded in hrefs.
  */
@@ -71,7 +74,7 @@
     sidebar.appendChild(brand);
 
     var searchWrap = el("div", { class: "nav-search" });
-    var search = el("input", { type: "search", placeholder: "ページを絞り込む", "aria-label": "ページを絞り込む" });
+    var search = el("input", { type: "search", placeholder: "ガイド内を検索", "aria-label": "ガイド内を検索" });
     searchWrap.appendChild(search);
     sidebar.appendChild(searchWrap);
 
@@ -86,7 +89,7 @@
         if (it.id === pageId) a.setAttribute("aria-current", "page");
         li.appendChild(a);
         ul.appendChild(li);
-        navLinks.push({ li: li, group: group, label: it.label });
+        navLinks.push({ li: li, id: it.id, href: root + it.href, label: it.label });
       });
       group.appendChild(ul);
       nav.appendChild(group);
@@ -100,21 +103,58 @@
     footer.appendChild(el("a", { href: NPM }, "npm: brief-lens"));
     sidebar.appendChild(footer);
 
-    search.addEventListener("input", function () {
+    // Loaded on first use, and as a script because fetch() is blocked on file://.
+    // Until it arrives, or if it fails, the search matches page titles only.
+    var sectionsByPage = {};
+    var indexState = "idle";
+    function loadIndex() {
+      if (indexState !== "idle") return;
+      indexState = "loading";
+      var script = el("script", { src: root + "assets/search-index.js" });
+      script.addEventListener("load", function () {
+        (window.GUIDE_SEARCH_INDEX || []).forEach(function (p) { sectionsByPage[p.id] = p.sections; });
+        indexState = "done";
+        applySearch();
+      });
+      script.addEventListener("error", function () { indexState = "done"; applySearch(); });
+      document.head.appendChild(script);
+    }
+
+    function applySearch() {
       var q = search.value.trim().toLowerCase();
+      var terms = q.split(/\s+/);
       var shown = 0;
       navLinks.forEach(function (n) {
-        var hit = !q || n.label.toLowerCase().indexOf(q) !== -1;
+        var old = n.li.querySelector(".nav__hits");
+        if (old) n.li.removeChild(old);
+        var hits = !q ? [] : (sectionsByPage[n.id] || []).filter(function (s) {
+          var text = (s.title + " " + s.text).toLowerCase();
+          return terms.every(function (t) { return text.indexOf(t) !== -1; });
+        });
+        var hit = !q || hits.length > 0 || n.label.toLowerCase().indexOf(q) !== -1;
         n.li.hidden = !hit;
         if (hit) shown += 1;
+        // The text above the first heading has no id; the page link covers it.
+        var linked = hits.filter(function (s) { return s.id; });
+        if (!linked.length) return;
+        var ul = el("ul", { class: "nav__hits" });
+        linked.forEach(function (s) {
+          var li = el("li");
+          li.appendChild(el("a", { class: "nav__hit", href: n.href + "#" + encodeURIComponent(s.id) }, s.title));
+          ul.appendChild(li);
+        });
+        n.li.appendChild(ul);
       });
       NAV.forEach(function (_, gi) {
         var groupEl = nav.children[gi];
-        var anyVisible = Array.prototype.some.call(groupEl.querySelectorAll("li"), function (li) { return !li.hidden; });
+        var anyVisible = Array.prototype.some.call(groupEl.querySelectorAll(".nav__list > li"), function (li) { return !li.hidden; });
         groupEl.hidden = !anyVisible;
       });
-      empty.hidden = shown !== 0;
-    });
+      empty.hidden = shown !== 0 || indexState === "loading";
+    }
+
+    search.addEventListener("focus", loadIndex);
+    search.addEventListener("input", function () { loadIndex(); applySearch(); });
   }
 
   /* ---- Top bar ---- */
@@ -162,6 +202,10 @@
     menuBtn.addEventListener("click", function () { setNav(!document.body.classList.contains("nav-open")); });
     if (scrim) scrim.addEventListener("click", function () { setNav(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") setNav(false); });
+    // A hit on the current page only scrolls, so the mobile drawer must be closed here.
+    if (sidebar) sidebar.addEventListener("click", function (e) {
+      if (e.target.closest(".nav__hit")) setNav(false);
+    });
   }
 
   /* ---- Heading ids, anchors and in-page TOC ---- */

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { CodeView } from "@/components/ui/CodeView"
 import { LogView } from "@/components/ui/LogView"
 import { MarkdownView } from "@/components/ui/MarkdownView"
@@ -22,6 +23,12 @@ import { useWorkspaceState } from "@/lib/workspaceStore"
 
 type Mode = "edit" | "preview"
 
+// Status markers, translated when rendered so the load effect does not depend
+// on the language.
+const SAVED = "\u0000saved"
+const LOAD_FAILED = "\u0000load-failed"
+const SAVE_FAILED = "\u0000save-failed"
+
 function isMarkdown(path: string): boolean {
   return /\.(md|markdown)$/i.test(path)
 }
@@ -33,6 +40,7 @@ function defaultModeFor(path: string): Mode {
 }
 
 export function WorkspaceScreen() {
+  const t = useT()
   const { selected, fileIndex, selectFile } = useWorkspaceState()
   const [content, setContent] = useState<string>("")
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
@@ -88,7 +96,7 @@ export function WorkspaceScreen() {
 
     load
       .catch((e) => {
-        if (!cancelled) setStatus(e instanceof Error ? e.message : "failed to load")
+        if (!cancelled) setStatus(e instanceof Error ? e.message : LOAD_FAILED)
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -106,9 +114,9 @@ export function WorkspaceScreen() {
     setStatus(null)
     try {
       await writeFileHandle(selected.handle, content)
-      setStatus("Saved")
+      setStatus(SAVED)
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : "failed to save")
+      setStatus(e instanceof Error ? e.message : SAVE_FAILED)
     } finally {
       setSaving(false)
     }
@@ -140,13 +148,19 @@ export function WorkspaceScreen() {
       <section className="flex min-w-0 flex-1 flex-col rounded border">
         <header className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
           <span className="truncate text-sm font-medium" data-testid="workspace-active-file">
-            {path ?? "No file selected"}
+            {path ?? t("workspace.noFile")}
           </span>
           {!isBinary && (
             <div className="flex items-center gap-2">
               {status !== null ? (
                 <span className="text-xs text-muted-foreground" data-testid="workspace-status">
-                  {status}
+                  {status === SAVED
+                    ? t("save.saved")
+                    : status === LOAD_FAILED
+                      ? t("workspace.loadFailed")
+                      : status === SAVE_FAILED
+                        ? t("workspace.saveFailed")
+                        : status}
                 </span>
               ) : null}
               <div className="flex overflow-hidden rounded border text-xs">
@@ -157,7 +171,7 @@ export function WorkspaceScreen() {
                   data-testid="workspace-mode-edit"
                   disabled={path === null}
                 >
-                  Edit
+                  {t("workspace.edit")}
                 </button>
                 <button
                   type="button"
@@ -166,7 +180,7 @@ export function WorkspaceScreen() {
                   data-testid="workspace-mode-preview"
                   disabled={path === null}
                 >
-                  Preview
+                  {t("workspace.preview")}
                 </button>
               </div>
               <button
@@ -176,7 +190,7 @@ export function WorkspaceScreen() {
                 className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground disabled:opacity-50"
                 data-testid="workspace-save"
               >
-                {saving ? "Saving…" : "Save"}
+                {saving ? t("save.saving") : t("common.save")}
               </button>
             </div>
           )}
@@ -185,10 +199,10 @@ export function WorkspaceScreen() {
         <div className="min-h-0 flex-1 overflow-auto p-3">
           {path === null ? (
             <p className="text-sm text-muted-foreground">
-              Open a folder and select a file from the sidebar to edit or preview.
+              {t("workspace.pickFile")}
             </p>
           ) : loading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           ) : isImage ? (
             blobUrl !== null ? (
               // eslint-disable-next-line @next/next/no-img-element -- local blob: URL, not a Next-optimizable remote asset
@@ -210,8 +224,7 @@ export function WorkspaceScreen() {
             ) : null
           ) : isBinary ? (
             <p className="text-sm text-muted-foreground" data-testid="workspace-binary-notice">
-              Binary file — no preview available. Opening it as text would show
-              mojibake, and saving that back would corrupt the file.
+              {t("workspace.binary")}
             </p>
           ) : mode === "preview" && isMarkdown(path) ? (
             <MarkdownView content={content} onLinkClick={handleLinkClick} />
