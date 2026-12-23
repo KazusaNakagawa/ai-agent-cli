@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 
 type Status = "idle" | "busy" | "success" | "error"
@@ -9,6 +10,7 @@ type Status = "idle" | "busy" | "success" | "error"
 const DOWNLOAD_NAME = "briefing.json"
 
 export function ConfigFilePanel() {
+  const t = useT()
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState<Status>("idle")
@@ -25,7 +27,7 @@ export function ConfigFilePanel() {
     try {
       res = await fetch("/api/config", { cache: "no-store" })
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
       setStatus("error")
       return
     }
@@ -44,7 +46,7 @@ export function ConfigFilePanel() {
     a.download = DOWNLOAD_NAME
     a.click()
     URL.revokeObjectURL(url)
-    setSuccessMsg("Exported")
+    setSuccessMsg(t("configFile.exported"))
     setStatus("success")
   }
 
@@ -63,7 +65,7 @@ export function ConfigFilePanel() {
       const text = await file.text()
       parsed = JSON.parse(text)
     } catch {
-      setError("Invalid JSON — file is not parseable")
+      setError(t("configFile.invalidJson"))
       setStatus("error")
       return
     }
@@ -76,18 +78,18 @@ export function ConfigFilePanel() {
         body: JSON.stringify(parsed),
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error")
+      setError(err instanceof Error ? err.message : t("common.networkError"))
       setStatus("error")
       return
     }
     if (res.ok) {
-      setSuccessMsg("Imported")
+      setSuccessMsg(t("configFile.imported"))
       setStatus("success")
       router.refresh()
       return
     }
     if (res.status === 422) {
-      setError("Schema validation failed — file does not match briefing.json")
+      setError(t("configFile.schemaFailed"))
     } else {
       setError(`PUT /api/config failed (HTTP ${res.status})`)
     }
@@ -104,7 +106,7 @@ export function ConfigFilePanel() {
           disabled={busy}
           data-testid="config-export"
         >
-          Export
+          {t("configFile.export")}
         </Button>
         <Button
           size="sm"
@@ -113,7 +115,7 @@ export function ConfigFilePanel() {
           disabled={busy}
           data-testid="config-import"
         >
-          Import
+          {t("configFile.import")}
         </Button>
         <input
           ref={fileRef}

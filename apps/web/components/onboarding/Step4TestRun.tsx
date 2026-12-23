@@ -1,6 +1,8 @@
 "use client"
 import { useCallback, useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
+import { rich } from "@/lib/i18n/rich"
 import { markOnboarded } from "./onboardingApi"
 import { WizardData } from "./Wizard"
 import { WizardShell } from "./wizard-shell"
@@ -19,6 +21,7 @@ const POLL_INTERVAL_MS = 1000
 const POLL_TIMEOUT_MS = 30_000
 
 export function Step4TestRun({ onBack, step, onBusyChange }: Props) {
+  const t = useT()
   const [status, setStatus] = useState<JobStatus>("idle")
   const [jobId, setJobId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -29,10 +32,10 @@ export function Step4TestRun({ onBack, step, onBusyChange }: Props) {
     try {
       await markOnboarded()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
       setCompleting(false)
     }
-  }, [])
+  }, [t])
 
   const runTest = useCallback(async () => {
     setError(null)
@@ -61,7 +64,7 @@ export function Step4TestRun({ onBack, step, onBusyChange }: Props) {
       while (true) {
         await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS))
         if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
-          setError("Timed out waiting for the job to finish")
+          setError(t("step4.timeout"))
           setStatus("failed")
           return
         }
@@ -80,15 +83,15 @@ export function Step4TestRun({ onBack, step, onBusyChange }: Props) {
         setStatus(detail.status)
         if (detail.status === "done") return
         if (detail.status === "failed") {
-          setError(detail.error ?? "Job failed without an error message")
+          setError(detail.error ?? t("step4.failedNoMessage"))
           return
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
       setStatus("failed")
     }
-  }, [])
+  }, [t])
 
   const isDone = status === "done"
   const isFailed = status === "failed"
@@ -102,24 +105,24 @@ export function Step4TestRun({ onBack, step, onBusyChange }: Props) {
   let primaryLabel: string
   let primaryHandler: () => void
   if (isDone) {
-    primaryLabel = "Finish"
+    primaryLabel = t("step4.finish")
     primaryHandler = finishOnboarding
   } else if (busy) {
     primaryLabel = "..."
     primaryHandler = () => undefined
   } else if (isFailed) {
-    primaryLabel = "Retry"
+    primaryLabel = t("step4.retry")
     primaryHandler = () => void runTest()
   } else {
-    primaryLabel = "Run test"
+    primaryLabel = t("step4.runTest")
     primaryHandler = () => void runTest()
   }
 
   return (
     <WizardShell
       step={step}
-      title="Verify the pipeline"
-      description="Runs /api/run?dry_run=true — credential preflight only, no Claude calls."
+      title={t("step4.title")}
+      description={t("step4.description")}
       busy={busy}
       error={error}
       primaryLabel={primaryLabel}
@@ -128,17 +131,17 @@ export function Step4TestRun({ onBack, step, onBusyChange }: Props) {
     >
       <div className="space-y-2 text-sm">
         <p>
-          <span className="font-medium">Status:</span>{" "}
+          <span className="font-medium">{t("step4.status")}</span>{" "}
           <span data-testid="job-status">{status}</span>
         </p>
         {jobId && (
           <p className="text-xs text-muted-foreground">
-            Job id: <code className="font-mono">{jobId}</code>
+            {t("step4.jobId")} <code className="font-mono">{jobId}</code>
           </p>
         )}
         {isDone && (
           <p className="text-sm">
-            All good. Press <strong>Finish</strong> to complete onboarding.
+            {rich(t("step4.allGood"), { finish: <strong>{t("step4.finish")}</strong> })}
           </p>
         )}
       </div>
