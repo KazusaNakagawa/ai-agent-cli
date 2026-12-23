@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { CloseIcon } from "@/components/briefing/icons"
 import { ChatComposer } from "@/components/chat/ChatComposer"
 import { VoiceModeButton, VoiceStatus } from "@/components/chat/VoiceMode"
@@ -58,6 +59,7 @@ export function JournalScreen() {
     purgeEntry,
   } = useJournalNav()
 
+  const t = useT()
   const [question, setQuestion] = useState("")
   const { supportsMic, listening, toggle: toggleMic, stop: stopMic } = useSpeechRecognition({
     onTranscript: setQuestion,
@@ -157,7 +159,7 @@ export function JournalScreen() {
             body: JSON.stringify({ content: text }),
           })
       if (!res.ok) {
-        setSaveError(`Save failed (HTTP ${res.status})`)
+        setSaveError(t("journal.saveFailedStatus", { status: res.status }))
         return
       }
       const entryId = target ?? ((await res.json()) as { id: string }).id
@@ -166,11 +168,11 @@ export function JournalScreen() {
       await loadDates()
       await loadEntry(entryId)
     } catch (e) {
-      setSaveError(`Save failed: ${e instanceof Error ? e.message : String(e)}`)
+      setSaveError(t("journal.saveFailedError", { error: e instanceof Error ? e.message : String(e) }))
     } finally {
       setSaving(false)
     }
-  }, [question, saving, brainstorming, journalChat.entryId, stopMic, loadDates, loadEntry])
+  }, [question, saving, brainstorming, journalChat.entryId, stopMic, loadDates, loadEntry, t])
 
   // A brainstorm reads recent entries, so with none it can only fail; point
   // the user at Save instead of letting them hit that error. Only after the
@@ -239,7 +241,7 @@ export function JournalScreen() {
   if (!panelOpen) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Select an entry or click + New to get started.
+        {t("journal.selectEntry")}
       </div>
     )
   }
@@ -255,10 +257,10 @@ export function JournalScreen() {
       {/* Panel header */}
       <div className="flex items-center justify-between border-b px-4 py-2">
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          {!trashPreview && !(composing && !selected) && <span>Journal</span>}
+          {!trashPreview && !(composing && !selected) && <span>{t("nav.journal")}</span>}
           {trashPreview ? (
             <>
-              <span className="font-medium text-destructive">Trash</span>
+              <span className="font-medium text-destructive">{t("journal.trash")}</span>
               <span>
                 {entryHeading(trashPreview, trashMeta)}
               </span>
@@ -267,7 +269,7 @@ export function JournalScreen() {
               )}
             </>
           ) : composing && !selected ? (
-            <span className="font-medium">New entry</span>
+            <span className="font-medium">{t("journal.newEntry")}</span>
           ) : (
             <>
               <span>
@@ -283,12 +285,12 @@ export function JournalScreen() {
                   rel="noreferrer"
                   className="text-blue-600 hover:underline dark:text-blue-400"
                 >
-                  Synced to Notion ↗
+                  {t("journal.synced")}
                 </a>
               ) : (
                 selectedMeta && (
-                  <span data-tip="Syncs automatically once NOTION_DATABASE_ID_JOURNAL is configured">
-                    Not synced to Notion
+                  <span data-tip={t("journal.syncTip")}>
+                    {t("journal.notSynced")}
                   </span>
                 )
               )}
@@ -303,20 +305,20 @@ export function JournalScreen() {
                 onClick={() => void restoreEntry(trashPreview)}
                 className="rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
-                Restore
+                {t("journal.restore")}
               </button>
               <button
                 type="button"
                 onClick={() => void purgeEntry(trashPreview)}
                 className="rounded-md border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
               >
-                Delete
+                {t("common.delete")}
               </button>
             </>
           )}
           <button
             onClick={closePanel}
-            aria-label="Close panel"
+            aria-label={t("briefing.closePanel")}
             className={HEADER_BTN}
           >
             <CloseIcon />
@@ -346,7 +348,7 @@ export function JournalScreen() {
           trashContent ? (
             <EntryBody md={trashContent} />
           ) : (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           )
         ) : (
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -387,11 +389,11 @@ export function JournalScreen() {
             onCancel={cancelBrainstorm}
             placeholder={
               journalEmpty
-                ? "Write what happened today, then Save."
-                : "e.g. What should I focus on next based on this week?"
+                ? t("journal.placeholderEmpty")
+                : t("journal.placeholder")
             }
-            sendLabel="Brainstorm"
-            cancelLabel="Stop"
+            sendLabel={t("journal.brainstorm")}
+            cancelLabel={t("journal.stop")}
             sendDisabled={journalEmpty}
             extraControls={
               // A brainstorm needs recent entries, so there is nothing to talk over yet.
@@ -400,7 +402,7 @@ export function JournalScreen() {
               ) : null
             }
             secondaryAction={{
-              label: saving ? "Saving…" : "Save",
+              label: saving ? t("save.saving") : t("common.save"),
               onClick: () => void saveEntry(),
               disabled: saving,
             }}
@@ -410,7 +412,7 @@ export function JournalScreen() {
               className="mx-auto max-w-3xl px-3 pt-2 text-xs text-muted-foreground"
               data-testid="journal-empty-hint"
             >
-              Your journal is empty. Save a first entry — Brainstorm works from your recent entries.
+              {t("journal.emptyHint")}
             </p>
           )}
           {saveError && (

@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { I18nProvider } from "@/components/I18nProvider"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { JournalChatBridge } from "@/components/journal/JournalChatBridge"
@@ -54,7 +53,6 @@ function json(body: unknown, status = 200): Response {
 
 function renderJournal() {
   return render(
-    <I18nProvider initialLocale="ja">
     <JournalChatStateProvider>
       <JournalChatJobStateProvider>
         <JournalNavProvider>
@@ -63,8 +61,7 @@ function renderJournal() {
           <JournalScreen />
         </JournalNavProvider>
       </JournalChatJobStateProvider>
-    </JournalChatStateProvider>
-    </I18nProvider>,
+    </JournalChatStateProvider>,
   )
 }
 
@@ -159,7 +156,7 @@ describe("JournalScreen conversation mode", () => {
     const input = screen.getByPlaceholderText(/what should i focus on/i) as HTMLTextAreaElement
     fireEvent.change(input, { target: { value: "下書き" } })
     fireEvent.click(screen.getByTestId("voice-mode-button"))
-    expect(screen.getByTestId("voice-status")).toHaveTextContent("聞き取り中")
+    expect(screen.getByTestId("voice-status")).toHaveTextContent("Listening")
 
     act(() => FakeRecognition.instances.at(-1)!.say("今週の振り返り", true))
 

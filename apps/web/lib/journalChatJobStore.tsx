@@ -11,6 +11,7 @@ import {
 } from "react"
 
 import { appendSseMessageToAnswer, readSseEvents } from "./sse"
+import { useStableT } from "@/components/I18nProvider"
 
 /**
  * In-flight Journal brainstorm job. Mirrors chatJobStore's shape/lifecycle
@@ -102,6 +103,7 @@ function clearPersisted(): void {
 const JournalChatJobContext = createContext<JournalChatJobContextValue | null>(null)
 
 export function JournalChatJobStateProvider({ children }: { children: ReactNode }) {
+  const t = useStableT()
   const [state, setState] = useState<JournalChatJobState>(initialState)
   const [hydrated, setHydrated] = useState(false)
   // Set when Stop is clicked before the POST has returned a job_id — startJob
@@ -155,7 +157,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
         boundSetState((prev) => ({
           ...prev,
           status: "failed",
-          error: e instanceof Error ? e.message : "Network error",
+          error: e instanceof Error ? e.message : t("common.networkError"),
         }))
         return
       }
@@ -164,7 +166,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
         boundSetState(() => ({
           ...initialState,
           status: "failed",
-          error: "The previous brainstorm job is no longer available — please ask again.",
+          error: t("journal.jobGone"),
         }))
         return
       }
@@ -197,7 +199,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
         boundSetState((prev) => ({
           ...prev,
           status: "failed",
-          error: e instanceof Error ? e.message : "Stream read error",
+          error: e instanceof Error ? e.message : t("journal.streamError"),
         }))
         return
       }
@@ -206,7 +208,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
         boundSetState((prev) => ({
           ...prev,
           status: "failed",
-          error: "Brainstorm returned an empty answer.",
+          error: t("journal.emptyAnswer"),
         }))
         return
       }
@@ -217,7 +219,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
       stopped = true
       controller.abort()
     }
-  }, [hydrated, jobId, inFlight])
+  }, [t, hydrated, jobId, inFlight])
 
   const startJob = useCallback(async (opts: JournalChatJobStartOpts) => {
     cancelRequested.current = false
@@ -244,7 +246,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : t("common.networkError"),
       }))
       return
     }
@@ -252,8 +254,8 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
       const text = await post.text().catch(() => "")
       const message =
         post.status === 404
-          ? "No journal entries yet — save an entry first, then brainstorm."
-          : `Brainstorm failed (HTTP ${post.status}): ${text}`
+          ? t("journal.noEntriesYet")
+          : t("journal.brainstormFailed", { status: post.status, text })
       setState((prev) => ({ ...prev, status: "failed", error: message }))
       return
     }
@@ -276,7 +278,7 @@ export function JournalChatJobStateProvider({ children }: { children: ReactNode 
     setState((prev) =>
       prev.status === "pending" ? { ...prev, jobId: body.job_id ?? null, status: "running" } : prev,
     )
-  }, [])
+  }, [t])
 
   const cancelJob = useCallback(() => {
     const id = state.jobId ?? latestJobId.current

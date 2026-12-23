@@ -1,5 +1,5 @@
 "use client"
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 import { DEFAULT_LOCALE, type Locale, localeCookie } from "@/lib/i18n/locale"
 import { createTranslator, type Translate } from "@/lib/i18n/translate"
@@ -55,4 +55,14 @@ export function useLocale(): Pick<Ctx, "locale" | "setLocale"> {
 
 export function useT(): Translate {
   return useContext(I18nContext).t
+}
+
+// A translator whose identity never changes, for stores and callbacks: listing
+// it as a dependency must not re-run effects (refetches, job resumes) when the
+// language is switched. Messages use the language current when they are built.
+export function useStableT(): Translate {
+  const t = useT()
+  const ref = useRef(t)
+  ref.current = t
+  return useCallback<Translate>((key, params) => ref.current(key, params), [])
 }

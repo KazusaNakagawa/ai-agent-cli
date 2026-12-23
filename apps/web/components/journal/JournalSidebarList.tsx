@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/components/I18nProvider"
 import { TrashIcon } from "@/components/briefing/icons"
 import { useJournalNav } from "@/lib/journalNavStore"
 import { cn } from "@/lib/utils"
@@ -10,6 +11,7 @@ import { cn } from "@/lib/utils"
  * the shared JournalNav store.
  */
 export function JournalSidebarList() {
+  const t = useT()
   const {
     sortedEntries,
     entriesError,
@@ -38,7 +40,7 @@ export function JournalSidebarList() {
           onClick={startCompose}
           className="flex flex-1 items-center justify-center gap-1 rounded-md border border-dashed px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
         >
-          <span className="text-base leading-none">+</span> New
+          <span className="text-base leading-none">+</span> {t("journal.new")}
         </button>
         <button
           type="button"
@@ -51,7 +53,7 @@ export function JournalSidebarList() {
               : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
           )}
         >
-          <TrashIcon /> Trash
+          <TrashIcon /> {t("journal.trash")}
         </button>
       </div>
 
@@ -62,7 +64,7 @@ export function JournalSidebarList() {
 
       {showTrash ? (
         trash.length === 0 ? (
-          <p className="px-1 py-2 text-xs text-muted-foreground">Trash is empty.</p>
+          <p className="px-1 py-2 text-xs text-muted-foreground">{t("journal.trashEmpty")}</p>
         ) : (
           <ul className="flex flex-col gap-0.5">
             {[...trash]
@@ -72,7 +74,7 @@ export function JournalSidebarList() {
                   <div
                     tabIndex={0}
                     role="button"
-                    aria-label={`Preview trashed entry ${e.item || e.id}`}
+                    aria-label={t("journal.previewTrashed", { name: e.item || e.id })}
                     onClick={() => void loadTrashEntry(e.id)}
                     onKeyDown={(ev) => {
                       if (ev.key === "Enter" || ev.key === " ") {
@@ -94,14 +96,14 @@ export function JournalSidebarList() {
                         onClick={(ev) => { ev.stopPropagation(); void restoreEntry(e.id) }}
                         className="rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                       >
-                        Restore
+                        {t("journal.restore")}
                       </button>
                       <button
                         type="button"
                         onClick={(ev) => { ev.stopPropagation(); void purgeEntry(e.id) }}
                         className="rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-destructive"
                       >
-                        Delete
+                        {t("common.delete")}
                       </button>
                     </div>
                   </div>
@@ -110,7 +112,7 @@ export function JournalSidebarList() {
           </ul>
         )
       ) : sortedEntries.length === 0 ? (
-        <p className="px-1 py-2 text-xs text-muted-foreground">No entries yet.</p>
+        <p className="px-1 py-2 text-xs text-muted-foreground">{t("journal.noEntries")}</p>
       ) : (
         <ul className="flex flex-col gap-0.5">
           {sortedEntries.map((e) => (
@@ -118,7 +120,7 @@ export function JournalSidebarList() {
               <div
                 tabIndex={0}
                 role="button"
-                aria-label={`Open entry ${e.item || e.id}`}
+                aria-label={t("journal.openEntry", { name: e.item || e.id })}
                 onClick={() => void loadEntry(e.id)}
                 onKeyDown={(ev) => {
                   if (ev.key === "Enter" || ev.key === " ") {
@@ -137,7 +139,7 @@ export function JournalSidebarList() {
                 <button
                   type="button"
                   onClick={(ev) => { ev.stopPropagation(); void deleteEntry(e.id) }}
-                  aria-label={`Delete entry ${e.id}`}
+                  aria-label={t("journal.deleteEntry", { name: e.id })}
                   className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                 >
                   <TrashIcon />

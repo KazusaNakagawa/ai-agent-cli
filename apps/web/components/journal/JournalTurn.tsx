@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/components/I18nProvider"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import { MarkdownView } from "@/components/ui/MarkdownView"
 
@@ -9,6 +10,7 @@ import { MarkdownView } from "@/components/ui/MarkdownView"
  * saved question that never got one).
  */
 export function JournalTurn({ question, answer }: { question: string; answer: string | null }) {
+  const t = useT()
   return (
     <div className="flex flex-col gap-4">
       <div
@@ -18,7 +20,7 @@ export function JournalTurn({ question, answer }: { question: string; answer: st
         <MarkdownView content={question} breaks />
       </div>
       {answer === null ? (
-        <LoadingDots label="Thinking…" data-testid="journal-chat-thinking" />
+        <LoadingDots label={t("journal.thinking")} data-testid="journal-chat-thinking" />
       ) : (
         answer && (
           <div className="leading-7" data-testid="journal-turn-answer">
