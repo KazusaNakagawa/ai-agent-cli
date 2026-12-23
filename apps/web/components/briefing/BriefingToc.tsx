@@ -1,5 +1,7 @@
 import type { RefObject } from "react"
 
+import { useT } from "@/components/I18nProvider"
+
 import type { TocEntry } from "@/lib/briefing-toc"
 import { cn } from "@/lib/utils"
 
@@ -11,6 +13,7 @@ interface BriefingTocProps {
 }
 
 export function BriefingToc({ entries, scrollContainer, activeId, onClose }: BriefingTocProps) {
+  const t = useT()
   if (entries.length === 0) return null
 
   const scrollTo = (id: string) => {
@@ -28,7 +31,7 @@ export function BriefingToc({ entries, scrollContainer, activeId, onClose }: Bri
       className="absolute right-0 top-0 bottom-0 w-56 overflow-y-auto border-l bg-background/30 px-3 py-4 backdrop-blur-sm"
     >
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        目次
+        {t("briefing.toc")}
       </p>
       <ul className="space-y-0.5">
         {entries.map((entry) => (

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
+import { I18nProvider } from "@/components/I18nProvider"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // A brainstorm needs at least one recent entry to read (#589), so these
@@ -20,6 +21,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 function renderJournalScreen() {
   return render(
+    <I18nProvider initialLocale="ja">
     <JournalChatStateProvider>
       <JournalChatJobStateProvider>
         <JournalNavProvider>
@@ -27,7 +29,8 @@ function renderJournalScreen() {
           <JournalScreen />
         </JournalNavProvider>
       </JournalChatJobStateProvider>
-    </JournalChatStateProvider>,
+    </JournalChatStateProvider>
+    </I18nProvider>,
   )
 }
 

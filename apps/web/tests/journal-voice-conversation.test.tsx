@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { I18nProvider } from "@/components/I18nProvider"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { JournalChatBridge } from "@/components/journal/JournalChatBridge"
@@ -53,6 +54,7 @@ function json(body: unknown, status = 200): Response {
 
 function renderJournal() {
   return render(
+    <I18nProvider initialLocale="ja">
     <JournalChatStateProvider>
       <JournalChatJobStateProvider>
         <JournalNavProvider>
@@ -61,7 +63,8 @@ function renderJournal() {
           <JournalScreen />
         </JournalNavProvider>
       </JournalChatJobStateProvider>
-    </JournalChatStateProvider>,
+    </JournalChatStateProvider>
+    </I18nProvider>,
   )
 }
 

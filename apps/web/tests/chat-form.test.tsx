@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { I18nProvider } from "@/components/I18nProvider"
 import { StrictMode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -10,13 +11,19 @@ import {
 } from "@/lib/chatJobStore"
 import { ChatStateProvider } from "@/lib/chatStore"
 
-function renderChatForm(props: React.ComponentProps<typeof ChatForm> = {}) {
+// Tests that assert the Japanese wording pass "ja".
+function renderChatForm(
+  props: React.ComponentProps<typeof ChatForm> = {},
+  locale: "en" | "ja" = "en",
+) {
   return render(
-    <ChatStateProvider>
-      <ChatJobStateProvider>
-        <ChatForm {...props} />
-      </ChatJobStateProvider>
-    </ChatStateProvider>,
+    <I18nProvider initialLocale={locale}>
+      <ChatStateProvider>
+        <ChatJobStateProvider>
+          <ChatForm {...props} />
+        </ChatJobStateProvider>
+      </ChatStateProvider>
+    </I18nProvider>,
   )
 }
 
@@ -552,7 +559,7 @@ describe("ChatForm", () => {
 
   it("disables the Notion button when credentials are absent", async () => {
     const user = userEvent.setup()
-    renderChatForm()
+    renderChatForm({}, "ja")
     await sendOneTurn(user)
     const button = await screen.findByTestId("notion-save-button")
     expect(button).toBeDisabled()
@@ -736,7 +743,7 @@ describe("ChatForm", () => {
       ),
     )
     const user = userEvent.setup()
-    renderChatForm()
+    renderChatForm({}, "ja")
     await sendOneTurn(user)
 
     await waitFor(() => {
@@ -898,7 +905,7 @@ describe("ChatForm", () => {
       ),
     )
     const user = userEvent.setup()
-    renderChatForm()
+    renderChatForm({}, "ja")
     await sendOneTurn(user)
 
     await waitFor(() => {

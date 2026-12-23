@@ -1,3 +1,4 @@
+import { useT } from "@/components/I18nProvider"
 import { BriefingFile, briefingTypeLabel } from "@/lib/briefing-types"
 import { cn } from "@/lib/utils"
 
@@ -11,6 +12,7 @@ interface BriefingRowProps {
 }
 
 export function BriefingRow({ file, selected, onOpen, onHover }: BriefingRowProps) {
+  const t = useT()
   return (
     <tr
       data-testid={`briefing-row-${file.name}`}
@@ -32,13 +34,13 @@ export function BriefingRow({ file, selected, onOpen, onHover }: BriefingRowProp
       <td className="max-w-[160px] truncate px-3 py-2" data-tip={file.name}>
         {file.name}
       </td>
-      <td className="px-3 py-2">{briefingTypeLabel(file.type)}</td>
+      <td className="px-3 py-2">{briefingTypeLabel(file.type, t)}</td>
       <td className="px-3 py-2 tabular-nums">{file.date}</td>
       <td className="px-2 py-2">
         <button
           data-testid={`briefing-open-${file.name}`}
           onClick={() => onOpen(file)}
-          aria-label={`Open ${file.name}`}
+          aria-label={t("briefing.open", { name: file.name })}
           className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100"
         >
           <ExternalLinkIcon />

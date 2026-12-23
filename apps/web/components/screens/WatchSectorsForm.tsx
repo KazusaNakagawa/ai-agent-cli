@@ -1,6 +1,7 @@
 "use client"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -15,6 +16,7 @@ const blankSector = (): WatchSector => ({ sector: "", tickers: [], notes: "" })
 const upper = (s: string) => s.toUpperCase()
 
 export function WatchSectorsForm({ initial }: Props) {
+  const t = useT()
   const [rows, setRows] = useState<WatchSector[]>(initial.watch_sectors)
   const { status, errors, genericError, save } = useConfigSave()
 
@@ -55,7 +57,7 @@ export function WatchSectorsForm({ initial }: Props) {
             <Card key={idx}>
               <CardContent className="space-y-3 pt-6">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Sector name</label>
+                  <label className="text-sm font-medium">{t("sectors.name")}</label>
                   <Input
                     value={row.sector}
                     onChange={(e) =>
@@ -68,13 +70,13 @@ export function WatchSectorsForm({ initial }: Props) {
                   )}
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Tickers</label>
+                  <label className="text-sm font-medium">{t("form.tickers")}</label>
                   <ChipInput
                     values={row.tickers}
                     onChange={(tickers) => updateRow(idx, { tickers })}
                     normalise={upper}
                     placeholder="NVDA, MSFT"
-                    ariaLabel={`Tickers for ${row.sector || "row " + (idx + 1)}`}
+                    ariaLabel={t("sectors.tickersFor", { name: row.sector || t("sectors.row", { n: idx + 1 }) })}
                     testid={`sector-tickers-${idx}`}
                   />
                   {tickersErr && (
@@ -82,11 +84,11 @@ export function WatchSectorsForm({ initial }: Props) {
                   )}
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Notes</label>
+                  <label className="text-sm font-medium">{t("form.notes")}</label>
                   <Input
                     value={row.notes ?? ""}
                     onChange={(e) => updateRow(idx, { notes: e.target.value })}
-                    placeholder="Optional"
+                    placeholder={t("form.optional")}
                     data-testid={`sector-notes-${idx}`}
                   />
                 </div>
@@ -96,7 +98,7 @@ export function WatchSectorsForm({ initial }: Props) {
                     onClick={() => removeRow(idx)}
                     data-testid={`sector-remove-${idx}`}
                   >
-                    Delete
+                    {t("common.delete")}
                   </Button>
                 </div>
               </CardContent>
@@ -106,10 +108,10 @@ export function WatchSectorsForm({ initial }: Props) {
       </div>
       <div className="flex items-center gap-3">
         <Button variant="outline" onClick={addRow} data-testid="sector-add">
-          + Add sector
+          {t("sectors.add")}
         </Button>
         <Button onClick={() => void onSave()} disabled={status === "saving"}>
-          Save
+          {t("common.save")}
         </Button>
         <SaveStatus status={status} />
       </div>
