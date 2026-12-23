@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/components/I18nProvider"
 import {
   fillDateGaps,
   MonitorDateEntry,
@@ -40,7 +41,11 @@ function formatDateTick(isoDate: string): string {
 // would be redundant — the x-axis already carries the date — so the date is a
 // single header line. Rows read top-of-stack first so the tooltip and the bar
 // can be scanned in the same direction.
-export function buildBarTooltip(day: MonitorDateEntry, metric: MonitorMetric): string {
+export function buildBarTooltip(
+  day: MonitorDateEntry,
+  metric: MonitorMetric,
+  totalLabel = "Total",
+): string {
   const rows = day.models
     .map((m) => ({ key: m.key, value: monitorMetricValue(m, metric) }))
     .filter((r) => r.value > 0)
@@ -49,7 +54,7 @@ export function buildBarTooltip(day: MonitorDateEntry, metric: MonitorMetric): s
   for (const row of rows) lines.push(`${row.key}: ${formatTick(row.value)}`)
   if (rows.length > 1) {
     const total = rows.reduce((sum, r) => sum + r.value, 0)
-    lines.push(`Total: ${formatTick(total)}`)
+    lines.push(`${totalLabel}: ${formatTick(total)}`)
   }
   return lines.join("\n")
 }
@@ -58,6 +63,7 @@ export function buildBarTooltip(day: MonitorDateEntry, metric: MonitorMetric): s
 // model. Mirrors the axis/gridline styling of UsageBarChart, plus an x-axis
 // date row so each bar can be identified at a glance.
 export function MonitorStackedChart({ byDate, metric, colorMap }: Props) {
+  const t = useT()
   if (byDate.length === 0) return null
 
   // Days with no activity are absent from the response; re-insert them as
@@ -69,7 +75,7 @@ export function MonitorStackedChart({ byDate, metric, colorMap }: Props) {
   const { niceMax, ticks } = niceScale(Math.max(...dayTotals, 0))
 
   return (
-    <div data-testid="monitor-stacked-chart" role="group" aria-label="Daily usage by model" className="flex pt-6">
+    <div data-testid="monitor-stacked-chart" role="group" aria-label={t("monitor.dailyByModelLabel")} className="flex pt-6">
       <div
         aria-hidden
         className="relative shrink-0"
@@ -108,7 +114,7 @@ export function MonitorStackedChart({ byDate, metric, colorMap }: Props) {
                 // distinguishable under color-vision deficiency.
                 className="flex min-w-0 flex-1 flex-col-reverse gap-y-0.5 overflow-hidden rounded-t"
                 style={{ height: `${(dayTotals[i] / niceMax) * 100}%` }}
-                data-tip={buildBarTooltip(day, metric)}
+                data-tip={buildBarTooltip(day, metric, t("chart.total"))}
               >
                 {day.models.map((m) => {
                   const value = monitorMetricValue(m, metric)

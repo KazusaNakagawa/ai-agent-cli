@@ -1,4 +1,7 @@
+"use client"
 import type { HTMLAttributes } from "react"
+
+import { useT } from "@/components/I18nProvider"
 
 import { cn } from "@/lib/utils"
 
@@ -9,11 +12,13 @@ type Props = HTMLAttributes<HTMLSpanElement> & {
 // Three bouncing dots used to signal "AI is thinking" / "job is running".
 // `label` is announced to screen readers and shown next to the dots when
 // passed; pass an empty string to render dots only.
-export function LoadingDots({ label = "Thinking", className, ...rest }: Props) {
+export function LoadingDots({ label: given, className, ...rest }: Props) {
+  const t = useT()
+  const label = given ?? t("ui.thinking")
   return (
     <span
       role="status"
-      aria-label={label || "loading"}
+      aria-label={label || t("ui.loading")}
       className={cn("inline-flex items-center gap-1.5 text-current", className)}
       {...rest}
     >

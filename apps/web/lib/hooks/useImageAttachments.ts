@@ -1,4 +1,5 @@
 "use client"
+import { useStableT } from "@/components/I18nProvider"
 import { useCallback, useRef, useState } from "react"
 import type { RefObject } from "react"
 import { useImageDrop } from "@/lib/hooks/useImageDrop"
@@ -12,6 +13,7 @@ import { MAX_IMAGES_PER_MESSAGE, type ImageAttachment } from "@/lib/types/image"
  * host can hold back its send.
  */
 export function useImageAttachments(ref: RefObject<HTMLTextAreaElement | null>) {
+  const t = useStableT()
   const [images, setImagesState] = useState<ImageAttachment[]>([])
   // Mirrors the state so overlapping uploads append to the latest list and
   // the limit check sees images attached earlier in the same tick.
@@ -27,12 +29,12 @@ export function useImageAttachments(ref: RefObject<HTMLTextAreaElement | null>) 
   const attach = useCallback(
     (image: ImageAttachment) => {
       if (imagesRef.current.length >= MAX_IMAGES_PER_MESSAGE) {
-        setError(`Up to ${MAX_IMAGES_PER_MESSAGE} images per message`)
+        setError(t("ui.maxImages", { max: MAX_IMAGES_PER_MESSAGE }))
         return
       }
       setImages([...imagesRef.current, image])
     },
-    [setImages]
+    [t, setImages]
   )
 
   const remove = useCallback(

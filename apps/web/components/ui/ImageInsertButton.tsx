@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/components/I18nProvider"
 import { useRef, useState } from "react"
 import type { ImageAttachment } from "@/lib/types/image"
 import { uploadImages } from "@/lib/uploadImages"
@@ -12,6 +13,7 @@ type Props = {
 }
 
 export function ImageInsertButton({ onAttach, disabled, onUploadingChange }: Props) {
+  const t = useT()
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [uploading, setUploadingState] = useState(false)
@@ -45,7 +47,7 @@ export function ImageInsertButton({ onAttach, disabled, onUploadingChange }: Pro
       />
       <button
         type="button"
-        aria-label="Attach image"
+        aria-label={t("ui.attachImage")}
         disabled={disabled || uploading}
         onClick={() => inputRef.current?.click()}
         className="flex h-8 w-8 items-center justify-center rounded-md border bg-background text-sm font-medium hover:bg-accent disabled:opacity-50"

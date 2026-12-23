@@ -1,4 +1,5 @@
 "use client"
+import { liveT } from "@/lib/i18n/live"
 import type { ReactNode } from "react"
 
 import { createJobStoreProvider } from "./createJobStoreProvider"
@@ -93,7 +94,7 @@ const { Provider, useStore } = createJobStoreProvider<JobState, StartOpts>({
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : liveT("common.networkError"),
       }))
     }
   },
@@ -107,7 +108,7 @@ const { Provider, useStore } = createJobStoreProvider<JobState, StartOpts>({
         setState((prev) => ({
           ...prev,
           status: "failed",
-          error: "Timed out waiting for the job to finish",
+          error: liveT("step4.timeout"),
         }))
         return
       }
@@ -127,7 +128,7 @@ const { Provider, useStore } = createJobStoreProvider<JobState, StartOpts>({
           setState(() => ({
             ...initialState,
             error:
-              "The previous background job is no longer available — please run it again.",
+              liveT("job.gone"),
           }))
           return
         }
@@ -150,7 +151,7 @@ const { Provider, useStore } = createJobStoreProvider<JobState, StartOpts>({
           dryRun: detail.dry_run ?? prev.dryRun,
           error:
             detail.status === "failed"
-              ? detail.error ?? "Job failed without an error message"
+              ? detail.error ?? liveT("step4.failedNoMessage")
               : prev.error,
         }))
         if (isTerminal(detail.status)) return
@@ -159,7 +160,7 @@ const { Provider, useStore } = createJobStoreProvider<JobState, StartOpts>({
         setState((prev) => ({
           ...prev,
           status: "failed",
-          error: e instanceof Error ? e.message : "Network error",
+          error: e instanceof Error ? e.message : liveT("common.networkError"),
         }))
         return
       }
