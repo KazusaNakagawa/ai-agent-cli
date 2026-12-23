@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { SaveStatusValue } from "@/components/SaveStatus"
 import { BriefingConfig } from "@/lib/config-types"
 import {
@@ -17,6 +18,7 @@ export type UseConfigSave = {
 }
 
 export function useConfigSave(): UseConfigSave {
+  const t = useT()
   const router = useRouter()
   const [status, setStatus] = useState<SaveStatusValue>("idle")
   const [errors, setErrors] = useState<ValidationErrorMap>(new Map())
@@ -34,7 +36,7 @@ export function useConfigSave(): UseConfigSave {
         body: JSON.stringify(payload),
       })
     } catch (e) {
-      setGenericError(e instanceof Error ? e.message : "Network error")
+      setGenericError(e instanceof Error ? e.message : t("common.networkError"))
       setStatus("error")
       return
     }

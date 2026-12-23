@@ -1,6 +1,7 @@
 "use client"
 import { KeyboardEvent, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 
@@ -23,6 +24,7 @@ export function ChipInput({
   normalise,
   testid,
 }: Props) {
+  const t = useT()
   const [draft, setDraft] = useState("")
 
   const commit = (raw: string) => {
@@ -65,7 +67,7 @@ export function ChipInput({
           <span>{v}</span>
           <button
             type="button"
-            aria-label={`Remove ${v}`}
+            aria-label={t("form.removeChip", { value: v })}
             onClick={() => removeAt(idx)}
             className="rounded hover:bg-accent"
             data-testid={testid ? `${testid}-remove-${idx}` : undefined}

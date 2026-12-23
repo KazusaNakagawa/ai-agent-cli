@@ -1,6 +1,7 @@
 "use client"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -20,6 +21,7 @@ const blankConflict = (): Conflict => ({
 const upper = (s: string) => s.toUpperCase()
 
 export function GeopoliticalForm({ initial }: Props) {
+  const t = useT()
   const [rows, setRows] = useState<Conflict[]>(initial.geopolitical.conflicts)
   const { status, errors, genericError, save } = useConfigSave()
 
@@ -52,7 +54,7 @@ export function GeopoliticalForm({ initial }: Props) {
             <Card key={idx}>
               <CardContent className="space-y-3 pt-6">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Name</label>
+                  <label className="text-sm font-medium">{t("geo.name")}</label>
                   <Input
                     value={row.name}
                     onChange={(e) => updateRow(idx, { name: e.target.value })}
@@ -65,7 +67,7 @@ export function GeopoliticalForm({ initial }: Props) {
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">
-                    Affected sectors
+                    {t("geo.affectedSectors")}
                   </label>
                   <ChipInput
                     values={row.affected_sectors}
@@ -81,7 +83,7 @@ export function GeopoliticalForm({ initial }: Props) {
                 </div>
                 <div className="space-y-1">
                   <label className="text-sm font-medium">
-                    Related tickers
+                    {t("geo.relatedTickers")}
                   </label>
                   <ChipInput
                     values={row.related_tickers}
@@ -94,13 +96,13 @@ export function GeopoliticalForm({ initial }: Props) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Notes</label>
+                  <label className="text-sm font-medium">{t("form.notes")}</label>
                   <Input
                     value={row.notes ?? ""}
                     onChange={(e) =>
                       updateRow(idx, { notes: e.target.value })
                     }
-                    placeholder="Optional"
+                    placeholder={t("form.optional")}
                     data-testid={`conflict-notes-${idx}`}
                   />
                 </div>
@@ -110,7 +112,7 @@ export function GeopoliticalForm({ initial }: Props) {
                     onClick={() => removeRow(idx)}
                     data-testid={`conflict-remove-${idx}`}
                   >
-                    Delete
+                    {t("common.delete")}
                   </Button>
                 </div>
               </CardContent>
@@ -120,10 +122,10 @@ export function GeopoliticalForm({ initial }: Props) {
       </div>
       <div className="flex items-center gap-3">
         <Button variant="outline" onClick={addRow} data-testid="conflict-add">
-          + Add conflict
+          {t("geo.add")}
         </Button>
         <Button onClick={() => void onSave()} disabled={status === "saving"}>
-          Save
+          {t("common.save")}
         </Button>
         <SaveStatus status={status} />
       </div>

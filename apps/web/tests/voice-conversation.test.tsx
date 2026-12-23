@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { I18nProvider } from "@/components/I18nProvider"
 import { useVoiceConversation } from "@/lib/hooks/useVoiceConversation"
 
 type Result = { 0: { transcript: string }; isFinal: boolean; length: 1 }
@@ -70,7 +71,11 @@ function setup(initial: Props = { answer: "", answering: false }, sendDelayMs = 
   const onBargeIn = vi.fn()
   const hook = renderHook(
     (p: Props) => useVoiceConversation({ ...p, onUtterance, onBargeIn, sendDelayMs }),
-    { initialProps: initial },
+    {
+      initialProps: initial,
+      // The error assertions read the Japanese wording.
+      wrapper: ({ children }) => <I18nProvider initialLocale="ja">{children}</I18nProvider>,
+    },
   )
   return { hook, onUtterance, onBargeIn }
 }

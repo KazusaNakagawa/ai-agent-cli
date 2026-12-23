@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api"
+import { getServerT } from "@/lib/i18n/server"
 import { CredentialsForm } from "@/components/screens/CredentialsForm"
 
 async function loadStatus(): Promise<Record<string, boolean>> {
@@ -12,11 +13,12 @@ async function loadStatus(): Promise<Record<string, boolean>> {
 export const dynamic = "force-dynamic"
 
 export default async function CredentialsPage() {
+  const t = await getServerT()
   const status = await loadStatus()
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-xl font-semibold">Credentials</h2>
+        <h2 className="text-xl font-semibold">{t("settings.credentials")}</h2>
       </header>
       <CredentialsForm initial={status} />
     </div>

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { cookies, headers } from "next/headers";
 
 import { I18nProvider } from "@/components/I18nProvider";
 import { ThemeProvider, themeBootScript } from "@/components/ThemeProvider";
 import { TooltipLayer } from "@/components/ui/TooltipLayer";
-import { LOCALE_COOKIE, resolveLocale } from "@/lib/i18n/locale";
+import { getServerLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -31,10 +30,7 @@ export default async function RootLayout({
 }>) {
   // Every page is already dynamic (onboarding check), so reading the request
   // here costs nothing and lets the first paint use the chosen language.
-  const locale = resolveLocale(
-    (await cookies()).get(LOCALE_COOKIE)?.value,
-    (await headers()).get("accept-language"),
-  );
+  const locale = await getServerLocale();
   return (
     // suppressHydrationWarning: themeBootScript mutates <html> before React
     // hydrates, so the server-rendered markup intentionally diverges.
