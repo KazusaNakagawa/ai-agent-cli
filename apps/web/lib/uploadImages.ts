@@ -1,3 +1,4 @@
+import { liveT } from "@/lib/i18n/live"
 import type { ImageAttachment } from "@/lib/types/image"
 import { uploadImage } from "@/lib/imageUpload"
 
@@ -19,7 +20,7 @@ export async function uploadImages(
       error =
         result.reason instanceof Error
           ? result.reason.message
-          : "Upload failed, please try again"
+          : liveT("ui.uploadFailed")
     }
   }
   return { attachments, error }

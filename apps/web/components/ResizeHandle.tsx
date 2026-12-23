@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/components/I18nProvider"
 import { cn } from "@/lib/utils"
 
 type Props = {
@@ -19,15 +20,16 @@ type Props = {
 export function ResizeHandle({
   onPointerDown,
   edge = "right",
-  ariaLabel = "Resize panel",
+  ariaLabel,
   className,
   ...rest
 }: Props) {
+  const t = useT()
   return (
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t("ui.resizePanel")}
       data-testid={rest["data-testid"]}
       onPointerDown={onPointerDown}
       className={cn(

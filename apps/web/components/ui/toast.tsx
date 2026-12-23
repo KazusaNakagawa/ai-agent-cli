@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/components/I18nProvider"
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
@@ -31,6 +32,7 @@ export interface ToastProps
 function Toast({ className, variant, onClose, children, role, ...props }: ToastProps) {
   // Errors deserve an assertive announcement; success is a passive status update.
   const ariaRole = role ?? (variant === "error" ? "alert" : "status")
+  const t = useT()
 
   return (
     <div role={ariaRole} className={cn(toastVariants({ variant }), className)} {...props}>
@@ -38,7 +40,7 @@ function Toast({ className, variant, onClose, children, role, ...props }: ToastP
       {onClose && (
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("ui.close")}
           data-testid="toast-close"
           onClick={onClose}
           className="rounded-sm opacity-80 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-white/60"

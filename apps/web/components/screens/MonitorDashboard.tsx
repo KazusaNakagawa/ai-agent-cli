@@ -1,13 +1,12 @@
 "use client"
 import { useEffect, useMemo, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { MonitorStackedChart } from "@/components/MonitorStackedChart"
 import {
   buildModelColorMap,
   MonitorMetric,
-  MONITOR_METRIC_LABELS,
   MonitorRange,
-  MONITOR_RANGE_LABELS,
   MonitorResponse,
   sinceForRange,
 } from "@/lib/monitor-types"
@@ -23,6 +22,7 @@ function formatTokens(value: number): string {
 // All-traffic token usage monitor (Claude Code transcripts). Fetches through
 // the Next /api proxy, which injects the Bearer token server-side.
 export function MonitorDashboard() {
+  const t = useT()
   const [data, setData] = useState<MonitorResponse | null>(null)
   const [metric, setMetric] = useState<MonitorMetric>("cost_usd")
   const [range, setRange] = useState<MonitorRange>("7d")
@@ -53,7 +53,7 @@ export function MonitorDashboard() {
   if (error) {
     return (
       <p data-testid="monitor-error" className="text-sm text-destructive">
-        Failed to load monitor data: {error}
+        {t("monitor.loadFailed", { error })}
       </p>
     )
   }
@@ -61,7 +61,7 @@ export function MonitorDashboard() {
   if (data === null) {
     return (
       <p data-testid="monitor-loading" className="text-sm text-muted-foreground">
-        Loading usage monitor…
+        {t("monitor.loading")}
       </p>
     )
   }
@@ -74,37 +74,37 @@ export function MonitorDashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
-          Metric
+          {t("chart.metric")}
           <select
             data-testid="monitor-metric-select"
             value={metric}
             onChange={(e) => setMetric(e.target.value as MonitorMetric)}
             className="rounded-md border bg-background px-2 py-1 text-sm"
           >
-            {(Object.keys(MONITOR_METRIC_LABELS) as MonitorMetric[]).map((m) => (
+            {(["cost_usd", "tokens"] as MonitorMetric[]).map((m) => (
               <option key={m} value={m}>
-                {MONITOR_METRIC_LABELS[m]}
+                {t(`monitor.metric.${m}`)}
               </option>
             ))}
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm">
-          Range
+          {t("chart.range")}
           <select
             data-testid="monitor-range-select"
             value={range}
             onChange={(e) => setRange(e.target.value as MonitorRange)}
             className="rounded-md border bg-background px-2 py-1 text-sm"
           >
-            {(Object.keys(MONITOR_RANGE_LABELS) as MonitorRange[]).map((r) => (
+            {(["7d", "30d", "all"] as MonitorRange[]).map((r) => (
               <option key={r} value={r}>
-                {MONITOR_RANGE_LABELS[r]}
+                {t(`chart.range.${r}`)}
               </option>
             ))}
           </select>
         </label>
         <span data-testid="monitor-total" className="ml-auto text-sm font-medium">
-          Total: {totalValue}
+          {t("monitor.total", { value: totalValue })}
         </span>
       </div>
 
@@ -113,30 +113,26 @@ export function MonitorDashboard() {
           leaving "estimate" to carry that on its own. */}
       <div className="space-y-1 text-xs text-muted-foreground">
         <p>
-          A rough guide, not a bill. Usage runs on a subscription plan, so these are
-          API-equivalent figures meant for spotting scale and trends.
+          {t("monitor.disclaimer")}
         </p>
         <p data-testid="monitor-rates-as-of">
-          Rates are copied by hand from the published pricing page
-          {data.rates_as_of ? ` (last checked ${data.rates_as_of})` : ""} and are not
-          kept in sync with it, so a price change can take a while to show up here.
+          {data.rates_as_of
+            ? t("monitor.ratesAsOf", { date: data.rates_as_of })
+            : t("monitor.rates")}
         </p>
         <details data-testid="monitor-accuracy-note">
           <summary className="cursor-pointer underline-offset-2 hover:underline">
-            Why the numbers are approximate
+            {t("monitor.why")}
           </summary>
           <ul className="ml-1 mt-1 list-disc space-y-0.5 pl-4">
             <li>
-              Prompt-length pricing is not modelled. claude-haiku-5-5 charges more for
-              prompts over 100,000 tokens; those requests are costed at the lower rate.
+              {t("monitor.why.length")}
             </li>
             <li>
-              Server-side tool use is not counted. Web search bills per request on top of
-              tokens and never reaches this total.
+              {t("monitor.why.tools")}
             </li>
             <li>
-              Cache writes are billed by TTL. Entries that do not record which TTL was
-              used fall back to the cheaper 5-minute rate, so those days read low.
+              {t("monitor.why.cache")}
             </li>
           </ul>
         </details>
@@ -144,14 +140,16 @@ export function MonitorDashboard() {
 
       {data.by_date.length === 0 ? (
         <p data-testid="monitor-empty" className="text-sm text-muted-foreground">
-          No transcript usage found for this range.
+          {t("monitor.empty")}
         </p>
       ) : (
         <>
           <section className="space-y-2">
             <h3 className="text-sm font-medium text-muted-foreground">
-              Daily usage by model ({MONITOR_RANGE_LABELS[range]}) —{" "}
-              {MONITOR_METRIC_LABELS[metric]}
+              {t("monitor.dailyByModel", {
+                range: t(`chart.range.${range}`),
+                metric: t(`monitor.metric.${metric}`),
+              })}
             </h3>
             <MonitorStackedChart byDate={data.by_date} metric={metric} colorMap={colorMap} />
             <ul data-testid="monitor-legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -171,7 +169,7 @@ export function MonitorDashboard() {
 
           <div className="grid gap-6 sm:grid-cols-2">
             <section className="space-y-1">
-              <h3 className="text-sm font-medium text-muted-foreground">By model</h3>
+              <h3 className="text-sm font-medium text-muted-foreground">{t("monitor.byModel")}</h3>
               <ul data-testid="monitor-by-model" className="space-y-1 text-sm">
                 {data.by_model.map((m) => (
                   <li key={m.key} className="flex items-center justify-between gap-2">
@@ -185,7 +183,7 @@ export function MonitorDashboard() {
                       {m.key === "<synthetic>" && (
                         <span className="text-muted-foreground">
                           {" "}
-                          ※CLI internal message, not a real model call
+                          {t("monitor.synthetic")}
                         </span>
                       )}
                     </span>
@@ -198,7 +196,7 @@ export function MonitorDashboard() {
             </section>
 
             <section className="space-y-1">
-              <h3 className="text-sm font-medium text-muted-foreground">By project</h3>
+              <h3 className="text-sm font-medium text-muted-foreground">{t("monitor.byProject")}</h3>
               <ul data-testid="monitor-by-project" className="space-y-1 text-sm">
                 {data.by_project.map((p) => (
                   <li key={p.key} className="flex items-center justify-between gap-2">
@@ -223,7 +221,7 @@ export function MonitorDashboard() {
           // keep the lighter step for dark (theme-aware, not a flat hex).
           className="text-xs text-amber-700 dark:text-amber-400"
         >
-          Unpriced models (excluded from cost): {data.unpriced_models.join(", ")}
+          {t("monitor.unpriced", { models: data.unpriced_models.join(", ") })}
         </p>
       )}
     </div>

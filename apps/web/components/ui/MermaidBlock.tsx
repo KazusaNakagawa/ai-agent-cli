@@ -1,5 +1,6 @@
 "use client"
 
+import { useT } from "@/components/I18nProvider"
 import { useEffect, useId, useState } from "react"
 
 import { MermaidModal } from "@/components/ui/MermaidModal"
@@ -33,6 +34,7 @@ export function MermaidBlock({ code }: { code: string }) {
   const elementId = `mermaid-${rawId.replace(/:/g, "")}`
   const [state, setState] = useState<RenderState>({ status: "loading" })
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const t = useT()
 
   useEffect(() => {
     let cancelled = false
@@ -64,7 +66,7 @@ export function MermaidBlock({ code }: { code: string }) {
   }, [code, elementId])
 
   if (state.status === "loading") {
-    return <div className="text-sm text-gray-500">Rendering mermaid diagram...</div>
+    return <div className="text-sm text-gray-500">{t("ui.renderingMermaid")}</div>
   }
 
   if (state.status === "error") {
@@ -74,7 +76,7 @@ export function MermaidBlock({ code }: { code: string }) {
           Mermaid render error: {state.message}
         </p>
         <details className="mt-1">
-          <summary className="cursor-pointer text-sm text-gray-500">Show source</summary>
+          <summary className="cursor-pointer text-sm text-gray-500">{t("ui.showSource")}</summary>
           <pre className="whitespace-pre-wrap text-xs">
             <code>{code}</code>
           </pre>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { fuzzySearch } from "@/lib/fuzzy"
 import { useWorkspaceState } from "@/lib/workspaceStore"
 
@@ -10,6 +11,7 @@ import { SearchIcon } from "./icons"
 // VSCode-Quick-Open-style fuzzy file finder: a text input with a results
 // pulldown, fuzzy-matched against the flat index built in workspaceStore.
 export function FileFinder() {
+  const t = useT()
   const { root, fileIndex, indexing, selectFile } = useWorkspaceState()
   const [query, setQuery] = useState("")
   const [open, setOpen] = useState(false)
@@ -42,7 +44,7 @@ export function FileFinder() {
             setOpen(true)
           }}
           onFocus={() => setOpen(true)}
-          placeholder={indexing ? "Indexing…" : "Search files…"}
+          placeholder={indexing ? t("workspace.indexing") : t("workspace.search")}
           className="w-full rounded border bg-background py-1.5 pl-8 pr-3 text-sm"
           data-testid="workspace-search-input"
         />
