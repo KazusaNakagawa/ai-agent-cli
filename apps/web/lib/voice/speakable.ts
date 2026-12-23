@@ -3,16 +3,29 @@
 const SENTENCE_RE = /[^。！？!?]*[。！？!?]+/g
 const FENCE = "```"
 
+// Repeats until nothing changes, so removing one tag cannot leave another
+// behind (CodeQL js/incomplete-multi-character-sanitization).
+function stripTags(text: string): string {
+  let out = text
+  let previous: string
+  do {
+    previous = out
+    out = out.replace(/<[^>]+>/g, "")
+  } while (out !== previous)
+  return out
+}
+
 /** Plain text a voice can read: markdown syntax, URLs and tags removed. */
 export function toSpeakable(text: string): string {
   let s = text
   // A table's header separator row (|---|:---:|) carries no words.
   if (/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/.test(s) && s.includes("|")) return ""
-  s = s
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/https?:\/\/\S+/g, "")
-    .replace(/<[^>]+>/g, "")
+  s = stripTags(
+    s
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/https?:\/\/\S+/g, ""),
+  )
     .replace(/^\s*#{1,6}\s+/, "")
     .replace(/^\s*>\s?/, "")
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
