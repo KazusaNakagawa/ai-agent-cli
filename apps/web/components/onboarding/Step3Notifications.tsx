@@ -1,8 +1,10 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { SecretInput } from "@/components/ui/secret-input"
 import { credentialError } from "@/lib/credentials"
+import type { MessageKey } from "@/lib/i18n/messages/en"
 import { WizardData } from "./Wizard"
 import { WizardShell } from "./wizard-shell"
 
@@ -17,15 +19,15 @@ type Props = {
 
 type Field = {
   name: string
-  label: string
-  hint?: string
+  label: MessageKey
+  hint?: MessageKey
 }
 
 const FIELDS: Field[] = [
-  { name: "DISCORD_TOKEN", label: "Discord bot token" },
-  { name: "CHANNEL_ID", label: "Discord channel id" },
-  { name: "NOTION_API_KEY", label: "Notion integration API key" },
-  { name: "NOTION_DATABASE_ID", label: "Notion database id" },
+  { name: "DISCORD_TOKEN", label: "cred.DISCORD_TOKEN" },
+  { name: "CHANNEL_ID", label: "cred.CHANNEL_ID" },
+  { name: "NOTION_API_KEY", label: "cred.NOTION_API_KEY" },
+  { name: "NOTION_DATABASE_ID", label: "cred.NOTION_DATABASE_ID" },
 ]
 
 export function Step3Notifications({
@@ -35,6 +37,7 @@ export function Step3Notifications({
   step,
   onBusyChange,
 }: Props) {
+  const t = useT()
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(FIELDS.map((f) => [f.name, ""])),
   )
@@ -45,8 +48,8 @@ export function Step3Notifications({
         ...FIELDS,
         {
           name: "ANTHROPIC_API_KEY",
-          label: "Anthropic API key",
-          hint: "Required because you picked API mode in Step 1.",
+          label: "cred.ANTHROPIC_API_KEY",
+          hint: "step3.anthropicHint",
         },
       ]
     : FIELDS
@@ -82,7 +85,7 @@ export function Step3Notifications({
       }
       onNext()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
     } finally {
       setBusy(false)
     }
@@ -91,18 +94,18 @@ export function Step3Notifications({
   return (
     <WizardShell
       step={step}
-      title="Notifications and credentials"
-      description="Leave any field blank to skip. You can add them later from the sidebar."
+      title={t("step3.title")}
+      description={t("step3.description")}
       busy={busy}
       error={error}
-      primaryLabel="Next"
+      primaryLabel={t("common.next")}
       onPrimary={submit}
       onBack={onBack}
     >
       {allFields.map((f) => (
         <div key={f.name} className="space-y-1">
           <label htmlFor={`cred-${f.name}`} className="block text-sm font-medium">
-            {f.label}
+            {t(f.label)}
           </label>
           <SecretInput
             id={`cred-${f.name}`}
@@ -113,7 +116,7 @@ export function Step3Notifications({
             data-testid={`cred-${f.name}`}
           />
           {f.hint && (
-            <span className="text-xs text-muted-foreground">{f.hint}</span>
+            <span className="text-xs text-muted-foreground">{t(f.hint)}</span>
           )}
         </div>
       ))}

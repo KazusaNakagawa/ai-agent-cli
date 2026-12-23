@@ -1,7 +1,10 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { TimeZoneSelect } from "@/components/TimeZoneSelect"
+import type { MessageKey } from "@/lib/i18n/messages/en"
+import { rich } from "@/lib/i18n/rich"
 import { saveTimeZone } from "@/lib/timezone"
 import { AuthMode, WizardData } from "./Wizard"
 import { WizardShell } from "./wizard-shell"
@@ -16,16 +19,16 @@ type Props = {
   onSaveStart: () => void
 }
 
-const OPTIONS: { value: AuthMode; label: string; hint: string }[] = [
+const OPTIONS: { value: AuthMode; label: MessageKey; hint: MessageKey }[] = [
   {
     value: "cli",
-    label: "Claude Pro / Max subscription (CLI)",
-    hint: "Uses the OAuth session from `claude login`. No API key billing.",
+    label: "authMode.cli.label",
+    hint: "authMode.cli.hint",
   },
   {
     value: "api",
-    label: "Anthropic API key",
-    hint: "Pay-per-use via ANTHROPIC_API_KEY. Set the key in Step 3.",
+    label: "authMode.api.label",
+    hint: "authMode.api.hintWizard",
   },
 ]
 
@@ -38,6 +41,7 @@ export function Step1AuthMode({
   rerun,
   onSaveStart,
 }: Props) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
 
   // Lets the wizard hold back "Skip setup" while this step is saving.
@@ -57,13 +61,13 @@ export function Step1AuthMode({
         body: JSON.stringify({ auth_mode: data.authMode }),
       })
       if (!res.ok) {
-        setError(`Failed to set auth mode (HTTP ${res.status})`)
+        setError(t("step1.saveFailed", { status: res.status }))
         return
       }
       if (!rerun || data.timezonePicked) await saveTimeZone(data.timezone)
       onNext()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
     } finally {
       setBusy(false)
     }
@@ -72,15 +76,15 @@ export function Step1AuthMode({
   return (
     <WizardShell
       step={step}
-      title="Choose how to call Claude"
-      description="You can switch later from the sidebar."
+      title={t("step1.title")}
+      description={t("step1.description")}
       busy={busy}
       error={error}
-      primaryLabel="Next"
+      primaryLabel={t("common.next")}
       onPrimary={submit}
     >
       <fieldset className="space-y-3">
-        <legend className="sr-only">Authentication mode</legend>
+        <legend className="sr-only">{t("authMode.legend")}</legend>
         {OPTIONS.map((opt) => (
           <label
             key={opt.value}
@@ -97,16 +101,17 @@ export function Step1AuthMode({
               className="mt-1"
             />
             <span className="flex flex-col">
-              <span className="font-medium">{opt.label}</span>
-              <span className="text-xs text-muted-foreground">{opt.hint}</span>
+              <span className="font-medium">{t(opt.label)}</span>
+              <span className="text-xs text-muted-foreground">{t(opt.hint)}</span>
             </span>
           </label>
         ))}
       </fieldset>
       {data.authMode === "cli" && (
         <p className="text-xs text-muted-foreground">
-          Run <code className="font-mono">claude login</code> in a terminal
-          first if you have not authenticated yet.
+          {rich(t("step1.loginFirst"), {
+            command: <code className="font-mono">claude login</code>,
+          })}
         </p>
       )}
       <TimeZoneSelect

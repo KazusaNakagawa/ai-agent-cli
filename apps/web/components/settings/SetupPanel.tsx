@@ -1,20 +1,22 @@
+"use client"
 import Link from "next/link"
+
+import { useT } from "@/components/I18nProvider"
 
 import { Button } from "@/components/ui/button"
 
 // Opens the wizard in re-run mode. Server state is left alone, so closing the
 // tab or navigating away mid-wizard never locks the app.
 export function SetupPanel() {
+  const t = useT()
   return (
     <div className="space-y-3 text-sm">
       <p className="text-muted-foreground">
-        Walk through the first-run wizard again: auth mode, portfolio,
-        notifications and a dry-run check. It starts from your current
-        settings, and sectors, events and conflicts are left as they are.
+        {t("setup.description")}
       </p>
       <Button asChild>
         <Link href="/?rerun=1" data-testid="rerun-setup">
-          Re-run setup wizard
+          {t("setup.rerun")}
         </Link>
       </Button>
     </div>

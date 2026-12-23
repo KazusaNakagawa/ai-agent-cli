@@ -1,10 +1,12 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { TimeZoneSelect } from "@/components/TimeZoneSelect"
 import { fetchTimeZone, saveTimeZone } from "@/lib/timezone"
 
 export function RegionPanel() {
+  const t = useT()
   const [zone, setZone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -22,7 +24,7 @@ export function RegionPanel() {
       await saveTimeZone(next)
       setZone(next)
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
     } finally {
       setBusy(false)
     }
@@ -31,7 +33,7 @@ export function RegionPanel() {
   return (
     <div className="max-w-md space-y-3">
       <p className="text-sm text-muted-foreground">
-        Used for the dates of briefings and journal entries. Changes apply right away.
+        {t("region.description")}
       </p>
       {zone !== null && <TimeZoneSelect value={zone} onChange={change} disabled={busy} />}
       {error && (
