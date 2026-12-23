@@ -1,3 +1,4 @@
+import type { MessageKey } from "@/lib/i18n/messages/en"
 import {
   Activity,
   BookOpen,
@@ -13,11 +14,19 @@ import {
 
 export type ServiceId = "briefing" | "journal" | "monitor" | "workspace"
 
-export type NavItem = { href: string; label: string; icon: LucideIcon }
+// `label` is the English name (tests, fallbacks); screens render `labelKey`
+// through useT() so the name follows the chosen language.
+export type NavItem = {
+  href: string
+  label: string
+  labelKey: MessageKey
+  icon: LucideIcon
+}
 
 export type Service = {
   id: ServiceId
   label: string
+  labelKey: MessageKey
   icon: LucideIcon
   defaultHref: string
   items: NavItem[]
@@ -29,37 +38,41 @@ export const SERVICES: Service[] = [
   {
     id: "briefing",
     label: "Briefing",
+    labelKey: "service.briefing",
     icon: BookOpen,
     defaultHref: "/portfolio",
     items: [
-      { href: "/portfolio", label: "Portfolio", icon: ChartPie },
-      { href: "/watch-sectors", label: "Watch Sectors", icon: Globe },
-      { href: "/geopolitical", label: "Geopolitical Risks", icon: Map },
-      { href: "/run", label: "Run", icon: Play },
-      { href: "/chat", label: "Q&A Chat", icon: MessageSquare },
-      { href: "/briefing", label: "Briefing", icon: BookOpen },
+      { href: "/portfolio", label: "Portfolio", labelKey: "nav.portfolio", icon: ChartPie },
+      { href: "/watch-sectors", label: "Watch Sectors", labelKey: "nav.watchSectors", icon: Globe },
+      { href: "/geopolitical", label: "Geopolitical Risks", labelKey: "nav.geopolitical", icon: Map },
+      { href: "/run", label: "Run", labelKey: "nav.run", icon: Play },
+      { href: "/chat", label: "Q&A Chat", labelKey: "nav.chat", icon: MessageSquare },
+      { href: "/briefing", label: "Briefing", labelKey: "nav.briefing", icon: BookOpen },
     ],
   },
   {
     id: "journal",
     label: "Journal",
+    labelKey: "service.journal",
     icon: NotebookPen,
     defaultHref: "/journal",
-    items: [{ href: "/journal", label: "Journal", icon: NotebookPen }],
+    items: [{ href: "/journal", label: "Journal", labelKey: "nav.journal", icon: NotebookPen }],
   },
   {
     id: "monitor",
     label: "Monitor",
+    labelKey: "service.monitor",
     icon: Activity,
     defaultHref: "/monitor",
-    items: [{ href: "/monitor", label: "Monitor", icon: Activity }],
+    items: [{ href: "/monitor", label: "Monitor", labelKey: "nav.monitor", icon: Activity }],
   },
   {
     id: "workspace",
     label: "Workspace",
+    labelKey: "service.workspace",
     icon: FolderTree,
     defaultHref: "/workspace",
-    items: [{ href: "/workspace", label: "Workspace", icon: FolderTree }],
+    items: [{ href: "/workspace", label: "Workspace", labelKey: "nav.workspace", icon: FolderTree }],
   },
 ]
 
