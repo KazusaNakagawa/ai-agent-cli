@@ -1,9 +1,13 @@
 # Briefing Evaluation
 
 A separate pipeline scores past briefings to measure how well their views held up. It extracts
-macro, theme-level views from each briefing, judges them against *later* briefings as ground truth,
-and aggregates hit rates into a Mermaid scorecard. LLM calls go through the same `claude` CLI path
+macro, theme-level views from each briefing, has an LLM judge them against *later* briefings,
+and aggregates hit rates into an HTML scorecard. LLM calls go through the same `claude` CLI path
 (subscription auth) — no extra API key required.
+
+> **The reliability of these verdicts has not been established.** They are an LLM's reading of
+> later LLM-written briefings, not checked against human judgment or market prices. Treat hit
+> rates as a rough indication only; the report says so at the top.
 
 ## Usage
 
@@ -27,7 +31,8 @@ All under git-ignored `output/`:
 |---|---|
 | `output/eval/claims/<date>.json` | Extracted themes (`direction`, `targets`, `horizon_days`, `type`) |
 | `output/eval/scores/<date>.json` | Verdicts (`hit` / `miss` / `partial` / `unresolved`) |
-| `output/eval/report.md` | Mermaid `pie` + `xychart-beta` scorecard (hit rate by type / sector / time) |
+| `output/eval/report.html` | Latest HTML scorecard (hit rate by type / sector / time), overwritten on each run |
+| `output/eval/reports/report_<date>.html` | Copy of the scorecard kept per run date |
 
 `score` judges a theme only after its window `(date, date + horizon_days]` has closed; until then it has no entry in the scores file. A closed window with no briefing in it is `unresolved`. Re-running `score` only re-evaluates `unresolved` entries and never overwrites finalized verdicts.
 
