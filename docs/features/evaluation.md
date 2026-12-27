@@ -29,6 +29,6 @@ All under git-ignored `output/`:
 | `output/eval/scores/<date>.json` | Verdicts (`hit` / `miss` / `partial` / `unresolved`) |
 | `output/eval/report.md` | Mermaid `pie` + `xychart-beta` scorecard (hit rate by type / sector / time) |
 
-A theme stays `unresolved` until at least one briefing exists inside its window `(date, date + horizon_days]`; re-running `score` only re-evaluates `unresolved` entries and never overwrites finalized verdicts.
+`score` judges a theme only after its window `(date, date + horizon_days]` has closed; until then it has no entry in the scores file. A closed window with no briefing in it is `unresolved`. Re-running `score` only re-evaluates `unresolved` entries and never overwrites finalized verdicts.
 
 Design notes: [docs/superpowers/specs/2026-06-17-briefing-eval-foundation-design.md](../superpowers/specs/2026-06-17-briefing-eval-foundation-design.md).
