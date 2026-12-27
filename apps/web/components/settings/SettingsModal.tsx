@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { AppearancePanel } from "@/components/AppearancePanel"
 import { ConfigFilePanel } from "@/components/ConfigFilePanel"
 import { OutputExportPanel } from "@/components/OutputExportPanel"
@@ -28,28 +29,30 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import type { MessageKey } from "@/lib/i18n/messages/en"
 import { useResizable } from "@/lib/hooks/useResizable"
 import { cn } from "@/lib/utils"
 
 type Section = {
   key: string
-  label: string
+  label: MessageKey
   icon: LucideIcon
   render: () => React.ReactNode
 }
 
 const SECTIONS: Section[] = [
-  { key: "usage", label: "Usage", icon: ChartLine, render: () => <UsageDashboard /> },
-  { key: "appearance", label: "Appearance", icon: Palette, render: () => <AppearancePanel /> },
-  { key: "region", label: "Region", icon: Globe, render: () => <RegionPanel /> },
-  { key: "config-file", label: "Config file", icon: FileCog, render: () => <ConfigFilePanel /> },
-  { key: "export", label: "Export data", icon: Package, render: () => <OutputExportPanel /> },
-  { key: "credentials", label: "Credentials", icon: Mail, render: () => <CredentialsPanel /> },
-  { key: "auth", label: "Auth", icon: KeyRound, render: () => <AuthPanel /> },
-  { key: "setup", label: "Setup", icon: RotateCcw, render: () => <SetupPanel /> },
+  { key: "usage", label: "settings.usage", icon: ChartLine, render: () => <UsageDashboard /> },
+  { key: "appearance", label: "settings.appearance", icon: Palette, render: () => <AppearancePanel /> },
+  { key: "region", label: "settings.region", icon: Globe, render: () => <RegionPanel /> },
+  { key: "config-file", label: "settings.configFile", icon: FileCog, render: () => <ConfigFilePanel /> },
+  { key: "export", label: "settings.export", icon: Package, render: () => <OutputExportPanel /> },
+  { key: "credentials", label: "settings.credentials", icon: Mail, render: () => <CredentialsPanel /> },
+  { key: "auth", label: "settings.auth", icon: KeyRound, render: () => <AuthPanel /> },
+  { key: "setup", label: "settings.setup", icon: RotateCcw, render: () => <SetupPanel /> },
 ]
 
 export function SettingsModal() {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState<string>(SECTIONS[0].key)
   const current = SECTIONS.find((s) => s.key === active) ?? SECTIONS[0]
@@ -75,30 +78,30 @@ export function SettingsModal() {
           type="button"
           data-testid="config-toggle"
           data-sidebar-row
-          title="Config"
-          aria-label="Config"
+          title={t("settings.config")}
+          aria-label={t("settings.config")}
           className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-base font-semibold transition-colors hover:bg-accent/50"
         >
           <Settings aria-hidden className="h-4 w-4 shrink-0" />
-          <span data-sidebar-label>Config</span>
+          <span data-sidebar-label>{t("settings.config")}</span>
         </button>
       </DialogTrigger>
       <DialogContent
         data-testid="settings-modal"
         className="flex h-[80vh] w-[80vw] max-w-[80vw] gap-0 overflow-hidden p-0"
       >
-        <DialogTitle className="sr-only">Config</DialogTitle>
+        <DialogTitle className="sr-only">{t("settings.config")}</DialogTitle>
         {/* Left: section nav (resizable). Tablist pattern so aria-selected is
             semantically correct on the buttons. */}
         <div
           role="tablist"
           aria-orientation="vertical"
-          aria-label="Settings sections"
+          aria-label={t("settings.sections")}
           style={{ width: navWidth }}
           className="relative flex shrink-0 flex-col gap-1 border-r bg-card p-3"
         >
           <p className="px-2 pb-1 text-xs font-semibold uppercase text-muted-foreground">
-            Settings
+            {t("settings.title")}
           </p>
           {SECTIONS.map((s) => (
             <button
@@ -118,12 +121,12 @@ export function SettingsModal() {
               )}
             >
               <s.icon aria-hidden className="h-4 w-4 shrink-0" />
-              <span>{s.label}</span>
+              <span>{t(s.label)}</span>
             </button>
           ))}
           <ResizeHandle
             onPointerDown={startResize}
-            ariaLabel="Resize settings navigation"
+            ariaLabel={t("settings.resizeNav")}
             data-testid="settings-nav-resizer"
           />
         </div>
@@ -135,7 +138,7 @@ export function SettingsModal() {
           data-testid={`settings-section-${current.key}`}
           className="min-w-0 flex-1 overflow-y-auto p-6"
         >
-          <h2 className="mb-4 text-lg font-semibold">{current.label}</h2>
+          <h2 className="mb-4 text-lg font-semibold">{t(current.label)}</h2>
           {current.render()}
         </div>
       </DialogContent>

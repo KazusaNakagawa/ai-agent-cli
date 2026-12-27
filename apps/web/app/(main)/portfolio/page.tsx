@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api"
+import { getServerT } from "@/lib/i18n/server"
 import { BriefingConfig } from "@/lib/config-types"
 import { InvestmentPolicy } from "@/lib/investment-policy-types"
 import { InvestmentPolicyForm } from "@/components/screens/InvestmentPolicyForm"
@@ -19,7 +20,7 @@ async function loadPolicy(): Promise<PolicyLoad> {
   const res = await apiFetch("/api/investment-policy")
   if (res.status === 409) {
     const body = (await res.json().catch(() => ({}))) as { detail?: unknown }
-    return { policy: null, error: typeof body.detail === "string" ? body.detail : "investment_policy.json is invalid" }
+    return { policy: null, error: typeof body.detail === "string" ? body.detail : (await getServerT())("policy.invalidFile") }
   }
   if (!res.ok) throw new Error(`GET /api/investment-policy returned HTTP ${res.status}`)
   return { policy: (await res.json()) as InvestmentPolicy, error: null }
@@ -28,11 +29,12 @@ async function loadPolicy(): Promise<PolicyLoad> {
 export const dynamic = "force-dynamic"
 
 export default async function PortfolioPage() {
+  const t = await getServerT()
   const config = await loadConfig()
   if (!config) {
     return (
       <div className="rounded-md border border-destructive/40 p-4 text-sm text-destructive">
-        briefing.json is missing. Open Config → Setup and re-run the setup wizard.
+        {t("config.missing")}
       </div>
     )
   }
@@ -41,20 +43,18 @@ export default async function PortfolioPage() {
     <div className="space-y-8">
       <div className="space-y-4">
         <header>
-          <h2 className="text-xl font-semibold">Portfolio</h2>
+          <h2 className="text-xl font-semibold">{t("nav.portfolio")}</h2>
           <p className="text-sm text-muted-foreground">
-            Edit the tickers you want briefed and the themes Claude should anchor on.
+            {t("portfolio.description")}
           </p>
         </header>
         <PortfolioForm initial={config} />
       </div>
       <div className="space-y-4" data-testid="investment-policy">
         <header>
-          <h2 className="text-xl font-semibold">Investment policy</h2>
+          <h2 className="text-xl font-semibold">{t("policy.title")}</h2>
           <p className="text-sm text-muted-foreground">
-            Why you hold each name and what would make you sell, plus FX and allocation
-            limits. Saved to investment_policy.json and used by the next briefing and
-            bin/portfolio.sh. Optional: with no policy everything behaves as before.
+            {t("policy.description")}
           </p>
         </header>
         <InvestmentPolicyForm

@@ -1,6 +1,8 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
+
 import { BriefingPanel } from "@/components/briefing/BriefingPanel"
 import { ChatForm } from "@/components/screens/ChatForm"
 import { ResizeHandle } from "@/components/ResizeHandle"
@@ -26,6 +28,7 @@ const MAX_WIDTH = 880
  * a single column and the header toggle picks which one is on screen.
  */
 export function ChatSplitView() {
+  const t = useT()
   const {
     files,
     selected,
@@ -67,7 +70,7 @@ export function ChatSplitView() {
           data-testid="chat-doc-toggle"
           onClick={() => setDocOnTop((v) => !v)}
         >
-          {docOnTop ? "Back to Q&A" : "Show document"}
+          {docOnTop ? t("chatSplit.backToQa") : t("chatSplit.showDocument")}
         </Button>
       </div>
 
@@ -102,7 +105,7 @@ export function ChatSplitView() {
           <ResizeHandle
             onPointerDown={startResize}
             edge="left"
-            ariaLabel="Resize document pane"
+            ariaLabel={t("chatSplit.resize")}
             data-testid="chat-split-resizer"
             className="hidden lg:block"
           />
@@ -110,7 +113,7 @@ export function ChatSplitView() {
             {files !== null && files.length > 0 && (
               <div className="flex items-center gap-2 border-b px-3 py-2">
                 <label htmlFor="chat-doc-picker" className="text-xs text-muted-foreground">
-                  Document
+                  {t("chatSplit.document")}
                 </label>
                 <select
                   id="chat-doc-picker"
@@ -165,25 +168,25 @@ function DocumentBody({
   loadingContent,
   contentError,
 }: DocumentBodyProps) {
+  const t = useT()
   if (listError !== null) {
     return (
       <p data-testid="chat-doc-error" className="p-4 text-sm text-destructive">
-        Failed to load documents: {listError}
+        {t("chatSplit.loadFailed", { error: listError })}
       </p>
     )
   }
   if (loadingList) {
     return (
       <p data-testid="chat-doc-loading" className="p-4 text-sm text-muted-foreground">
-        Loading documents…
+        {t("chatSplit.loading")}
       </p>
     )
   }
   if (selected === null) {
     return (
       <p data-testid="chat-doc-empty" className="p-4 text-sm text-muted-foreground">
-        No briefing document to show yet. Run a briefing, then pick it here to read it
-        alongside the conversation.
+        {t("chatSplit.empty")}
       </p>
     )
   }

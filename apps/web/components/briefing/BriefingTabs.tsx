@@ -1,3 +1,4 @@
+import { useT } from "@/components/I18nProvider"
 import { BriefingFile, briefingTypeLabel } from "@/lib/briefing-types"
 import { cn } from "@/lib/utils"
 
@@ -25,6 +26,7 @@ export function tabTypes(files: BriefingFile[]): string[] {
 
 /** Notion-like Type filter tabs: `All` first, then one tab per type present. */
 export function BriefingTabs({ files, selected, onSelect }: BriefingTabsProps) {
+  const t = useT()
   const types = tabTypes(files)
 
   return (
@@ -42,7 +44,7 @@ export function BriefingTabs({ files, selected, onSelect }: BriefingTabsProps) {
               : "text-muted-foreground hover:bg-accent/50",
           )}
         >
-          {type === ALL_TAB ? "All" : briefingTypeLabel(type)}
+          {type === ALL_TAB ? t("briefing.tabAll") : briefingTypeLabel(type, t)}
         </button>
       ))}
     </div>

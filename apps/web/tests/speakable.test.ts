@@ -23,6 +23,10 @@ describe("toSpeakable", () => {
     expect(toSpeakable("![図](a.png)見て <br> https://example.com/x 以上")).toBe("見て 以上")
   })
 
+  it("leaves no tag behind when tags are nested", () => {
+    expect(toSpeakable("<<b>script>本文")).not.toContain("<")
+  })
+
   it("strips list and quote markers at the start", () => {
     expect(toSpeakable("- 項目")).toBe("項目")
     expect(toSpeakable("1. 項目")).toBe("項目")

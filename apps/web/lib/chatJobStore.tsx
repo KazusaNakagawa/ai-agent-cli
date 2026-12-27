@@ -1,4 +1,5 @@
 "use client"
+import { liveT } from "@/lib/i18n/live"
 import type { ReactNode } from "react"
 
 import { createJobStoreProvider } from "./createJobStoreProvider"
@@ -157,7 +158,7 @@ const { Provider, useStore } = createJobStoreProvider<
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : liveT("common.networkError"),
       }))
     }
   },
@@ -181,7 +182,7 @@ const { Provider, useStore } = createJobStoreProvider<
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : liveT("common.networkError"),
       }))
       return
     }
@@ -197,7 +198,7 @@ const { Provider, useStore } = createJobStoreProvider<
         ...initialState,
         status: "failed",
         error:
-          "The previous chat job is no longer available — please ask again.",
+          liveT("job.chatGone"),
       }))
       return
     }
@@ -249,7 +250,7 @@ const { Provider, useStore } = createJobStoreProvider<
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Stream read error",
+        error: e instanceof Error ? e.message : liveT("journal.streamError"),
       }))
       return
     }

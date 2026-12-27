@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api"
+import { getServerT } from "@/lib/i18n/server"
 import { BriefingConfig } from "@/lib/config-types"
 import { GeopoliticalForm } from "@/components/screens/GeopoliticalForm"
 
@@ -12,20 +13,21 @@ async function loadConfig(): Promise<BriefingConfig | null> {
 export const dynamic = "force-dynamic"
 
 export default async function GeopoliticalPage() {
+  const t = await getServerT()
   const config = await loadConfig()
   if (!config) {
     return (
       <div className="rounded-md border border-destructive/40 p-4 text-sm text-destructive">
-        briefing.json is missing. Open Config → Setup and re-run the setup wizard.
+        {t("config.missing")}
       </div>
     )
   }
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-xl font-semibold">Geopolitical Risks</h2>
+        <h2 className="text-xl font-semibold">{t("nav.geopolitical")}</h2>
         <p className="text-sm text-muted-foreground">
-          Conflicts or events Claude should weave into the briefing. Optional.
+          {t("geo.description")}
         </p>
       </header>
       <GeopoliticalForm initial={config} />

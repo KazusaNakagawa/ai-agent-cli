@@ -1,6 +1,8 @@
 "use client"
 import { useId, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
+
 import {
   axisLabelIndices,
   formatMetricValue,
@@ -27,13 +29,14 @@ type TooltipState = { x: number; y: number; label: string } | null
 // Dependency-free SVG line chart of per-day totals, styled to match
 // UsageBarChart (axis frame + nice gridlines). One point per day.
 export function UsageTrendChart({ summary, metric }: Props) {
+  const t = useT()
   const gradientId = useId()
   const [tooltip, setTooltip] = useState<TooltipState>(null)
 
   if (summary.length === 0) {
     return (
       <p data-testid="usage-trend-empty" className="text-sm text-muted-foreground">
-        No daily summary available yet.
+        {t("usage.noSummary")}
       </p>
     )
   }
@@ -57,7 +60,7 @@ export function UsageTrendChart({ summary, metric }: Props) {
     <div
       data-testid="usage-trend-chart"
       role="group"
-      aria-label="Usage daily trend chart"
+      aria-label={t("usage.trendChart")}
       // pt-6 keeps the top y-tick label (translated up 50%) from colliding with
       // the section heading above; matches UsageBarChart.
       className="pt-6"

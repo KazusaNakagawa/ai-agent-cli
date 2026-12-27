@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,6 +12,7 @@ import {
   FX_LEVEL_KEYS,
   InvestmentPolicy,
 } from "@/lib/investment-policy-types"
+import type { MessageKey } from "@/lib/i18n/messages/en"
 import {
   ValidationErrorMap,
   parseValidationErrors,
@@ -31,14 +33,14 @@ type AllocKey = (typeof ALLOCATION_KEYS)[number]
 
 const ENDPOINT = "/api/investment-policy"
 
-const FX_LABELS: Record<FxKey, string> = {
-  intervention_watch: "Intervention watch (at or above)",
-  usd_add_on_below: "Add USD at or below",
-  target_usd_share_max: "Max USD share (0–1)",
+const FX_LABELS: Record<FxKey, MessageKey> = {
+  intervention_watch: "policy.fx.intervention_watch",
+  usd_add_on_below: "policy.fx.usd_add_on_below",
+  target_usd_share_max: "policy.fx.target_usd_share_max",
 }
-const ALLOC_LABELS: Record<AllocKey, string> = {
-  high_risk_bucket_max: "High-risk bucket max (0–1)",
-  single_high_risk_max: "Single high-risk name max (0–1)",
+const ALLOC_LABELS: Record<AllocKey, MessageKey> = {
+  high_risk_bucket_max: "policy.alloc.high_risk_bucket_max",
+  single_high_risk_max: "policy.alloc.single_high_risk_max",
 }
 
 const normTicker = (s: string) => s.trim().toUpperCase()
@@ -82,6 +84,7 @@ function ErrorText({ msg, testid }: { msg?: string; testid: string }) {
 }
 
 export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, today }: Props) {
+  const t = useT()
   const router = useRouter()
   const [rows, setRows] = useState<HoldingRow[]>(() => toRows(initial))
   const [fxSymbol, setFxSymbol] = useState(initial?.fx?.symbol ?? "")
@@ -129,7 +132,7 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
     try {
       return await fetch(ENDPOINT, init)
     } catch (e) {
-      setGenericError(e instanceof Error ? e.message : "Network error")
+      setGenericError(e instanceof Error ? e.message : t("common.networkError"))
       setStatus("error")
       return null
     }
@@ -188,12 +191,12 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
     <div className="space-y-4">
       {staleLoadError && (
         <p className="rounded-md border border-destructive/40 p-3 text-sm text-destructive" data-testid="policy-load-error">
-          {staleLoadError} — saving here replaces the file.
+          {t("policy.staleLoad", { error: staleLoadError })}
         </p>
       )}
 
       <section className="space-y-3">
-        <h3 className="text-sm font-semibold">Holdings</h3>
+        <h3 className="text-sm font-semibold">{t("policy.holdings")}</h3>
         <ErrorText msg={errors.get("holdings")} testid="policy-holdings-error" />
         {rows.map((row, idx) => {
           const notHeld = row.ticker.trim() !== "" && !held.has(normTicker(row.ticker))
@@ -203,45 +206,45 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
               <CardContent className="space-y-3 pt-6">
                 <div className="grid gap-3 sm:grid-cols-[10rem_1fr_11rem]">
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">Ticker</label>
+                    <label className="text-sm font-medium">{t("policy.ticker")}</label>
                     <Input
                       value={row.ticker}
                       onChange={(e) => updateRow(idx, { ticker: e.target.value.toUpperCase() })}
                       onBlur={(e) => updateRow(idx, { ticker: normTicker(e.target.value) })}
-                      aria-label={`Ticker ${idx + 1}`}
+                      aria-label={t("policy.tickerN", { n: idx + 1 })}
                       data-testid={`policy-ticker-${idx}`}
                     />
                     <ErrorText msg={errors.get(`holdings/${idx}/ticker`)} testid={`policy-ticker-error-${idx}`} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">Why you hold it</label>
+                    <label className="text-sm font-medium">{t("policy.thesis")}</label>
                     <Input
                       value={row.thesis}
                       onChange={(e) => updateRow(idx, { thesis: e.target.value })}
-                      aria-label={`Thesis ${idx + 1}`}
+                      aria-label={t("policy.thesisN", { n: idx + 1 })}
                       data-testid={`policy-thesis-${idx}`}
                     />
                     <ErrorText msg={errors.get(`holdings/${idx}/thesis`)} testid={`policy-thesis-error-${idx}`} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm font-medium">Review by</label>
+                    <label className="text-sm font-medium">{t("policy.reviewBy")}</label>
                     <Input
                       type="date"
                       value={row.reviewBy}
                       onChange={(e) => updateRow(idx, { reviewBy: e.target.value })}
-                      aria-label={`Review by ${idx + 1}`}
+                      aria-label={t("policy.reviewByN", { n: idx + 1 })}
                       data-testid={`policy-review-by-${idx}`}
                     />
                     <ErrorText msg={errors.get(`holdings/${idx}/review_by`)} testid={`policy-review-by-error-${idx}`} />
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Sell when (one condition per line)</label>
+                  <label className="text-sm font-medium">{t("policy.sellWhen")}</label>
                   <textarea
                     className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm"
                     value={row.sellWhen}
                     onChange={(e) => updateRow(idx, { sellWhen: e.target.value })}
-                    aria-label={`Sell conditions ${idx + 1}`}
+                    aria-label={t("policy.sellWhenN", { n: idx + 1 })}
                     data-testid={`policy-sell-when-${idx}`}
                   />
                   <ErrorText msg={sellWhenError(idx)} testid={`policy-sell-when-error-${idx}`} />
@@ -249,12 +252,12 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
                 <div className="flex flex-wrap items-center gap-2">
                   {notHeld && (
                     <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300" data-testid={`policy-not-held-${idx}`}>
-                      Not in portfolio tickers — the briefing ignores this entry
+                      {t("policy.notHeld")}
                     </span>
                   )}
                   {overdue && (
                     <span className="rounded bg-destructive/15 px-2 py-0.5 text-xs text-destructive" data-testid={`policy-overdue-${idx}`}>
-                      Review date has passed
+                      {t("policy.overdue")}
                     </span>
                   )}
                   <Button
@@ -263,7 +266,7 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
                     onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
                     data-testid={`policy-remove-${idx}`}
                   >
-                    Delete
+                    {t("common.delete")}
                   </Button>
                 </div>
               </CardContent>
@@ -275,23 +278,23 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
           onClick={() => setRows((prev) => [...prev, { ticker: "", thesis: "", sellWhen: "", reviewBy: "" }])}
           data-testid="policy-add-holding"
         >
-          + Add holding
+          {t("policy.addHolding")}
         </Button>
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">FX levels</h3>
+        <h3 className="text-sm font-semibold">{t("policy.fxLevels")}</h3>
         <ErrorText msg={errors.get("fx")} testid="policy-fx-error" />
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="space-y-1">
-            <label className="text-sm font-medium">Symbol</label>
-            <Input value={fxSymbol} onChange={(e) => setFxSymbol(e.target.value)} placeholder="JPY=X" aria-label="FX symbol" data-testid="policy-fx-symbol" />
+            <label className="text-sm font-medium">{t("policy.symbol")}</label>
+            <Input value={fxSymbol} onChange={(e) => setFxSymbol(e.target.value)} placeholder="JPY=X" aria-label={t("policy.fxSymbol")} data-testid="policy-fx-symbol" />
             <ErrorText msg={errors.get("fx/symbol")} testid="policy-fx-symbol-error" />
           </div>
           {FX_LEVEL_KEYS.map((k) => (
             <div className="space-y-1" key={k}>
-              <label className="text-sm font-medium">{FX_LABELS[k]}</label>
-              <Input inputMode="decimal" value={fx[k]} onChange={(e) => setFx((p) => ({ ...p, [k]: e.target.value }))} aria-label={FX_LABELS[k]} data-testid={`policy-fx-${k}`} />
+              <label className="text-sm font-medium">{t(FX_LABELS[k])}</label>
+              <Input inputMode="decimal" value={fx[k]} onChange={(e) => setFx((p) => ({ ...p, [k]: e.target.value }))} aria-label={t(FX_LABELS[k])} data-testid={`policy-fx-${k}`} />
               <ErrorText msg={errors.get(`fx/${k}`)} testid={`policy-fx-${k}-error`} />
             </div>
           ))}
@@ -299,13 +302,13 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">Allocation limits</h3>
+        <h3 className="text-sm font-semibold">{t("policy.allocation")}</h3>
         <ErrorText msg={errors.get("allocation")} testid="policy-alloc-error" />
         <div className="grid gap-3 sm:grid-cols-2">
           {ALLOCATION_KEYS.map((k) => (
             <div className="space-y-1" key={k}>
-              <label className="text-sm font-medium">{ALLOC_LABELS[k]}</label>
-              <Input inputMode="decimal" value={alloc[k]} onChange={(e) => setAlloc((p) => ({ ...p, [k]: e.target.value }))} placeholder="built-in default" aria-label={ALLOC_LABELS[k]} data-testid={`policy-alloc-${k}`} />
+              <label className="text-sm font-medium">{t(ALLOC_LABELS[k])}</label>
+              <Input inputMode="decimal" value={alloc[k]} onChange={(e) => setAlloc((p) => ({ ...p, [k]: e.target.value }))} placeholder={t("policy.builtInDefault")} aria-label={t(ALLOC_LABELS[k])} data-testid={`policy-alloc-${k}`} />
               <ErrorText msg={errors.get(`allocation/${k}`)} testid={`policy-alloc-${k}-error`} />
             </div>
           ))}
@@ -314,10 +317,10 @@ export function InvestmentPolicyForm({ initial, loadError, portfolioTickers, tod
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => void onSave()} disabled={status === "saving"} data-testid="policy-save">
-          Save policy
+          {t("policy.save")}
         </Button>
         <Button variant="ghost" onClick={() => void onClear()} disabled={status === "saving"} data-testid="policy-clear">
-          {confirmClear ? "Click again to delete the policy file" : "Clear policy"}
+          {confirmClear ? t("policy.confirmClear") : t("policy.clear")}
         </Button>
         <SaveStatus status={status} />
       </div>

@@ -156,7 +156,7 @@ describe("JournalScreen conversation mode", () => {
     const input = screen.getByPlaceholderText(/what should i focus on/i) as HTMLTextAreaElement
     fireEvent.change(input, { target: { value: "下書き" } })
     fireEvent.click(screen.getByTestId("voice-mode-button"))
-    expect(screen.getByTestId("voice-status")).toHaveTextContent("聞き取り中")
+    expect(screen.getByTestId("voice-status")).toHaveTextContent("Listening")
 
     act(() => FakeRecognition.instances.at(-1)!.say("今週の振り返り", true))
 

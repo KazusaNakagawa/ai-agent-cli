@@ -1,6 +1,8 @@
 "use client"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
+
 import { ChatComposer } from "@/components/chat/ChatComposer"
 import { ChatMessageList } from "@/components/chat/ChatMessageList"
 import { VoiceModeButton, VoiceStatus } from "@/components/chat/VoiceMode"
@@ -36,6 +38,7 @@ interface ChatFormProps {
 }
 
 export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormProps = {}) {
+  const t = useT()
   const { messages: committedMessages, setMessages, hydrated } = useChatState()
   const chatJob = useChatJobState()
   const { draft: input, setDraft: setInput } = useDraftPersistence({
@@ -274,7 +277,7 @@ export function ChatForm({ fill = false, onLocalSave, briefingDate }: ChatFormPr
         onHistoryKeyDown={onHistoryKeyDown}
         placeholder={
           briefingDate && briefingDate !== today()
-            ? `Ask about the ${briefingDate} briefing…`
+            ? t("chat.askDate", { date: briefingDate })
             : undefined
         }
         searchHistory={searchHistory}

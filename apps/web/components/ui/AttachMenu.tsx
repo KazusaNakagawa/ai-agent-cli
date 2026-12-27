@@ -1,4 +1,5 @@
 "use client"
+import { useT } from "@/components/I18nProvider"
 import { ImageIcon, Paperclip } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { uploadImages } from "@/lib/uploadImages"
@@ -24,6 +25,7 @@ export function AttachMenu({ onAttachImage, onInsertFile, disabled, onUploadingC
   const imageInputRef = useRef<HTMLInputElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [busy, setBusyState] = useState(false)
   function setBusy(value: boolean) {
@@ -73,7 +75,7 @@ export function AttachMenu({ onAttachImage, onInsertFile, disabled, onUploadingC
       const attachment = await uploadFile(file)
       onInsertFile(`[${attachment.name}](${attachment.url})`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed, please try again")
+      setError(err instanceof Error ? err.message : t("ui.uploadFailed"))
     } finally {
       setBusy(false)
       if (fileInputRef.current) fileInputRef.current.value = ""
@@ -99,7 +101,7 @@ export function AttachMenu({ onAttachImage, onInsertFile, disabled, onUploadingC
       />
       <button
         type="button"
-        aria-label="Attach"
+        aria-label={t("ui.attach")}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled || busy}
@@ -124,7 +126,7 @@ export function AttachMenu({ onAttachImage, onInsertFile, disabled, onUploadingC
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent"
           >
             <ImageIcon aria-hidden className="h-4 w-4" />
-            Insert image
+            {t("ui.insertImage")}
           </button>
           <button
             type="button"
@@ -136,7 +138,7 @@ export function AttachMenu({ onAttachImage, onInsertFile, disabled, onUploadingC
             className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-accent"
           >
             <Paperclip aria-hidden className="h-4 w-4" />
-            Attach file
+            {t("ui.attachFile")}
           </button>
         </div>
       )}

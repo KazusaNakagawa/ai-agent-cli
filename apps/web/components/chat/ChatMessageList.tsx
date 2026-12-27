@@ -3,9 +3,11 @@ import ReactMarkdown from "react-markdown"
 import rehypeSanitize from "rehype-sanitize"
 import remarkGfm from "remark-gfm"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 import { LoadingDots } from "@/components/ui/loading-dots"
 import type { ChatMessage } from "@/lib/chatStore"
+import type { MessageKey } from "@/lib/i18n/messages/en"
 import { useFollowTail } from "@/lib/hooks/useFollowTail"
 import type { NotionSaveState } from "@/lib/hooks/useNotionSave"
 import { cn } from "@/lib/utils"
@@ -28,10 +30,10 @@ type Props = {
   onSuggest?: (text: string) => void
 }
 
-const SUGGESTIONS = [
-  "半導体セクターの新着リスクは？",
-  "今日のブリーフィングを3行で要約して",
-  "先週の見立てで外したテーマは？",
+const SUGGESTIONS: MessageKey[] = [
+  "chat.suggest.sectorRisk",
+  "chat.suggest.summary",
+  "chat.suggest.missed",
 ]
 
 export function ChatMessageList({
@@ -44,6 +46,7 @@ export function ChatMessageList({
   fill = false,
   onSuggest,
 }: Props) {
+  const t = useT()
   const { ref, onScroll } = useFollowTail(messages)
   return (
     <div
@@ -59,7 +62,7 @@ export function ChatMessageList({
         {messages.length === 0 ? (
           <div className="flex flex-col items-start gap-4 py-6">
             <p className="text-sm text-muted-foreground">
-              Ask anything about today&apos;s briefing.
+              {t("chat.emptyHint")}
             </p>
             {onSuggest && (
               <div className="flex flex-wrap gap-2">
@@ -67,10 +70,10 @@ export function ChatMessageList({
                   <button
                     key={s}
                     type="button"
-                    onClick={() => onSuggest(s)}
+                    onClick={() => onSuggest(t(s))}
                     className="rounded-full border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                   >
-                    {s}
+                    {t(s)}
                   </button>
                 ))}
               </div>
@@ -98,7 +101,7 @@ export function ChatMessageList({
                     </ReactMarkdown>
                   </div>
                 ) : busy && i === messages.length - 1 && !m.cancelled ? (
-                  <LoadingDots label="調査中" data-testid="chat-thinking" />
+                  <LoadingDots label={t("chat.thinking")} data-testid="chat-thinking" />
                 ) : null}
                 {m.error && (
                   <p
@@ -113,7 +116,7 @@ export function ChatMessageList({
                     className="mt-2 text-xs text-muted-foreground"
                     data-testid="chat-cancelled"
                   >
-                    Cancelled
+                    {t("chat.cancelled")}
                   </p>
                 )}
                 {m.content && !m.error && !m.cancelled && (
@@ -137,7 +140,7 @@ export function ChatMessageList({
             className="text-xs text-muted-foreground"
             data-testid="chat-retrying"
           >
-            Session expired upstream, retrying…
+            {t("chat.retrying")}
           </p>
         )}
       </div>
@@ -154,11 +157,12 @@ function NotionSaveRow({
   enabled: boolean
   onSave: () => void
 }) {
+  const t = useT()
   const status: NotionSaveState["status"] = state?.status ?? "idle"
   const disabled = !enabled || status === "saving" || status === "saved"
   const title = enabled
     ? undefined
-    : "Notion 認証情報が未設定です（Credentials タブで設定してください）"
+    : t("chat.notionMissing")
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
       <Button
@@ -171,12 +175,12 @@ function NotionSaveRow({
         data-testid="notion-save-button"
       >
         {status === "saving"
-          ? "追記中…"
+          ? t("chat.notionSaving")
           : status === "saved"
-          ? "✓ Notion に追記済"
+          ? t("chat.notionSaved")
           : status === "error"
-          ? "追記を再試行"
-          : "Notion ブリーフィングに追記"}
+          ? t("chat.notionRetry")
+          : t("chat.notionSave")}
       </Button>
       {status === "saved" && state?.url && (
         <a
@@ -186,17 +190,17 @@ function NotionSaveRow({
           className="text-primary underline"
           data-testid="notion-save-link"
         >
-          ページを開く
+          {t("chat.openPage")}
         </a>
       )}
       {status === "saved" && state?.localSaved && (
         <span className="text-muted-foreground" data-testid="local-save-note">
-          ローカル md にも追記済
+          {t("chat.localSaved")}
         </span>
       )}
       {status === "saved" && state?.localSaved === false && (
         <span className="text-destructive" data-testid="local-save-error">
-          ローカル md への追記に失敗: {state.localError ?? "unknown error"}
+          {t("chat.localFailed", { error: state.localError ?? t("chat.unknownError") })}
         </span>
       )}
       {status === "error" && state?.error && (

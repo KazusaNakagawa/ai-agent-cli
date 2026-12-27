@@ -1,6 +1,9 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
+import type { MessageKey } from "@/lib/i18n/messages/en"
+
 import { useSpeechSynthesis } from "@/lib/hooks/useSpeechSynthesis"
 import { SentenceSplitter } from "@/lib/voice/speakable"
 
@@ -28,13 +31,13 @@ function getRecognitionCtor(): RecognitionCtor | null {
 }
 
 // Errors after which restarting would only fail again.
-const FATAL_ERRORS: Record<string, string> = {
-  "not-allowed": "マイクの使用が許可されていません。ブラウザの設定で許可してください。",
-  "service-not-allowed": "マイクの使用が許可されていません。ブラウザの設定で許可してください。",
-  "audio-capture": "マイクが見つかりません。",
-  network: "音声認識サービスに接続できません。",
-  "language-not-supported": "このブラウザは日本語の音声認識に対応していません。",
-  "bad-grammar": "音声認識を開始できません。",
+const FATAL_ERRORS: Record<string, MessageKey> = {
+  "not-allowed": "voice.error.notAllowed",
+  "service-not-allowed": "voice.error.notAllowed",
+  "audio-capture": "voice.error.noMic",
+  network: "voice.error.network",
+  "language-not-supported": "voice.error.language",
+  "bad-grammar": "voice.error.start",
 }
 
 // A session that ends this soon without hearing anything counts as a quick
@@ -43,7 +46,7 @@ const FATAL_ERRORS: Record<string, string> = {
 const QUICK_END_MS = 1000
 const RESTART_BACKOFF_MS = 1000
 const MAX_QUICK_ENDS = 3
-const STUCK_MESSAGE = "音声認識がすぐに終了してしまうため、会話モードを停止しました。"
+const STUCK_MESSAGE: MessageKey = "voice.error.stuck"
 
 // How long a finished utterance waits for more speech before it is sent, so a
 // breath in the middle of a sentence does not send half of it.
@@ -106,7 +109,10 @@ export function useVoiceConversation({
   const [hasRecognition, setHasRecognition] = useState(false)
   const [active, setActive] = useState(false)
   const [interim, setInterim] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const t = useT()
+  // The message key is stored and translated on read, so switching language
+  // never re-creates the recognition callbacks.
+  const [error, setError] = useState<MessageKey | null>(null)
   const [pending, setPending] = useState<string | null>(null)
 
   const activeRef = useRef(false)
@@ -331,5 +337,5 @@ export function useVoiceConversation({
   let phase: VoicePhase = "off"
   if (active) phase = tts.speaking ? "speaking" : answering ? "thinking" : "listening"
 
-  return { supported, phase, interim, error, start, stop }
+  return { supported, phase, interim, error: error ? t(error) : null, start, stop }
 }

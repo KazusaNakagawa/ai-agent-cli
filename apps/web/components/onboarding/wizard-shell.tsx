@@ -1,6 +1,7 @@
 "use client"
 import { ReactNode } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -36,10 +37,11 @@ export function WizardShell({
   onBack,
   children,
 }: ShellProps) {
+  const t = useT()
   return (
     <Card>
       <CardHeader>
-        <p className="text-xs text-muted-foreground">Step {step} / 4</p>
+        <p className="text-xs text-muted-foreground">{t("wizard.step", { step })}</p>
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
@@ -61,7 +63,7 @@ export function WizardShell({
             disabled={!onBack || busy}
             data-testid="wizard-back"
           >
-            Back
+            {t("common.back")}
           </Button>
           <Button
             onClick={() => void onPrimary()}

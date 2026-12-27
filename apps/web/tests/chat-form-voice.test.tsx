@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { I18nProvider } from "@/components/I18nProvider"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ChatForm } from "@/components/screens/ChatForm"
@@ -40,11 +41,13 @@ class FakeUtterance {
 
 function renderChatForm() {
   return render(
+    <I18nProvider initialLocale="ja">
     <ChatStateProvider>
       <ChatJobStateProvider>
         <ChatForm />
       </ChatJobStateProvider>
-    </ChatStateProvider>,
+    </ChatStateProvider>
+    </I18nProvider>,
   )
 }
 

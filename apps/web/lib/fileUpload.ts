@@ -1,3 +1,4 @@
+import { liveT } from "@/lib/i18n/live"
 import type { FileAttachment } from "@/lib/types/attachment"
 
 export async function uploadFile(file: File): Promise<FileAttachment> {
@@ -13,7 +14,7 @@ export async function uploadFile(file: File): Promise<FileAttachment> {
   }
 
   if (!res.ok || !json.url || !json.path || !json.name) {
-    throw new Error(json.error ?? "Upload failed, please try again")
+    throw new Error(json.error ?? liveT("ui.uploadFailed"))
   }
 
   return { url: json.url, path: json.path, name: json.name }

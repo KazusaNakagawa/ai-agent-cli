@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useMemo, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { ArchiveButton } from "@/components/briefing/ArchiveButton"
 import { BriefingPanel } from "@/components/briefing/BriefingPanel"
 import { BriefingRow } from "@/components/briefing/BriefingRow"
@@ -18,6 +19,7 @@ function initialTab(): string {
 }
 
 export function BriefingDashboard() {
+  const t = useT()
   const {
     files,
     selected,
@@ -95,7 +97,7 @@ export function BriefingDashboard() {
   if (listError) {
     return (
       <p data-testid="briefing-error" className="text-sm text-destructive">
-        Failed to load briefings: {listError}
+        {t("briefing.loadFailed", { error: listError })}
       </p>
     )
   }
@@ -103,7 +105,7 @@ export function BriefingDashboard() {
   if (files === null) {
     return (
       <p data-testid="briefing-loading" className="text-sm text-muted-foreground">
-        Loading briefings…
+        {t("briefing.loading")}
       </p>
     )
   }
@@ -111,7 +113,7 @@ export function BriefingDashboard() {
   if (files.length === 0) {
     return (
       <p data-testid="briefing-empty" className="text-sm text-muted-foreground">
-        No briefing files found.
+        {t("briefing.empty")}
       </p>
     )
   }
@@ -134,9 +136,9 @@ export function BriefingDashboard() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
-              <th className="px-3 py-2">Name</th>
-              <th className="px-3 py-2">Type</th>
-              <th className="px-3 py-2">Date</th>
+              <th className="px-3 py-2">{t("briefing.colName")}</th>
+              <th className="px-3 py-2">{t("briefing.colType")}</th>
+              <th className="px-3 py-2">{t("briefing.colDate")}</th>
               <th className="w-8 px-3 py-2" />
             </tr>
           </thead>
@@ -157,7 +159,7 @@ export function BriefingDashboard() {
             data-testid="briefing-search-loading"
             className="px-3 py-2 text-xs text-muted-foreground"
           >
-            Searching…
+            {t("briefing.searching")}
           </p>
         )}
         {!searching && searchError && (
@@ -165,7 +167,7 @@ export function BriefingDashboard() {
             data-testid="briefing-search-error"
             className="px-3 py-2 text-xs text-destructive"
           >
-            Search failed: {searchError}
+            {t("briefing.searchFailed", { error: searchError })}
           </p>
         )}
         {!searching && !searchError && visibleFiles.length === 0 && (
@@ -173,13 +175,13 @@ export function BriefingDashboard() {
             data-testid="briefing-no-results"
             className="px-3 py-2 text-xs text-muted-foreground"
           >
-            No matching briefings.
+            {t("briefing.noResults")}
           </p>
         )}
         {selected && !fullSize && (
           <ResizeHandle
             onPointerDown={startResize}
-            ariaLabel="Resize briefing list"
+            ariaLabel={t("briefing.resizeList")}
             data-testid="briefing-list-resizer"
           />
         )}
