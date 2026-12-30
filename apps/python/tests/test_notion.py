@@ -1,3 +1,4 @@
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -366,3 +367,33 @@ def test_label_content_with_a_long_asterisk_run_converts_quickly():
     blocks = _markdown_to_blocks("- **ラベル：** " + "*" * 50_000 + " x" + " " * 50_000)
     assert time.monotonic() - start < 1.0
     assert _texts(blocks[0]) == "ラベル"
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["[\\" * 40_000, "[a](http://" * 20_000, "[" * 80_000],
+    ids=["unclosed-labels", "unclosed-urls", "brackets"],
+)
+def test_unclosed_links_convert_in_linear_time(line):
+    """CodeQL py/polynomial-redos: these took many seconds when the regex rescanned the line."""
+    start = time.perf_counter()
+    blocks = _markdown_to_blocks(line)
+
+    assert time.perf_counter() - start < 2
+    assert _texts(blocks[0]) == line
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ("a [b](https://e.com/?x[]=1) c", [("a ", None), ("b", "https://e.com/?x[]=1"), (" c", None)]),
+        ("[a](http://) x", [("[a](http://) x", None)]),
+        ("[**a**](http://x", [("[", None), ("a", None), ("](http://x", None)]),
+        ("[x [b](https://e.com)", [("[x ", None), ("b", "https://e.com")]),
+    ],
+    ids=["brackets-in-url", "empty-url", "bold-in-unclosed-link", "stray-bracket"],
+)
+def test_inline_link_edges(line, expected):
+    rich_text = _markdown_to_blocks(line)[0]["paragraph"]["rich_text"]
+
+    assert [(rt["text"]["content"], rt["text"].get("link", {}).get("url")) for rt in rich_text] == expected
