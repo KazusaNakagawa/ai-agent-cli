@@ -1,4 +1,5 @@
 "use client"
+import { liveT } from "@/lib/i18n/live"
 import type { ReactNode } from "react"
 
 import { createJobStoreProvider } from "./createJobStoreProvider"
@@ -31,6 +32,8 @@ export type ChatJobState = {
   /** Attached images (re-sent on stale_session retry). Absent in snapshots
    * persisted before multi-image support, hence optional. */
   imagePaths?: string[]
+  /** Asked in conversation mode (#717); re-sent on stale_session retry. */
+  voice?: boolean
   /** Accumulating assistant content. NOT persisted — rebuilt from the GET stream's replay. */
   assistantContent: string
   error: string | null
@@ -47,6 +50,8 @@ export type ChatJobStartOpts = {
   /** Opt-in cross-date RAG (#395): search past briefings via the local-LLM
    * chromadb index and inject matches into the new session's context. */
   search_history?: boolean
+  /** Conversation mode (#717): the question was spoken and the answer is read aloud. */
+  voice?: boolean
 }
 
 export type ChatJobStateContextValue = ChatJobState & {
@@ -99,7 +104,7 @@ const { Provider, useStore } = createJobStoreProvider<
     staleSession: false,
   }),
 
-  start: async ({ question, date, image_paths, search_history }, { setState }) => {
+  start: async ({ question, date, image_paths, search_history, voice }, { setState }) => {
     setState(() => ({
       ...initialState,
       status: "pending",
@@ -107,6 +112,7 @@ const { Provider, useStore } = createJobStoreProvider<
       date,
       searchHistory: Boolean(search_history),
       imagePaths: image_paths ?? [],
+      voice: Boolean(voice),
     }))
     try {
       const post = await fetch("/api/chat", {
@@ -118,6 +124,7 @@ const { Provider, useStore } = createJobStoreProvider<
           question,
           ...(image_paths?.length ? { image_paths } : {}),
           ...(search_history ? { search_history: true } : {}),
+          ...(voice ? { voice: true } : {}),
         }),
       })
       if (post.status === 401) {
@@ -151,7 +158,7 @@ const { Provider, useStore } = createJobStoreProvider<
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : liveT("common.networkError"),
       }))
     }
   },
@@ -175,7 +182,7 @@ const { Provider, useStore } = createJobStoreProvider<
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Network error",
+        error: e instanceof Error ? e.message : liveT("common.networkError"),
       }))
       return
     }
@@ -191,7 +198,7 @@ const { Provider, useStore } = createJobStoreProvider<
         ...initialState,
         status: "failed",
         error:
-          "The previous chat job is no longer available — please ask again.",
+          liveT("job.chatGone"),
       }))
       return
     }
@@ -243,7 +250,7 @@ const { Provider, useStore } = createJobStoreProvider<
       setState((prev) => ({
         ...prev,
         status: "failed",
-        error: e instanceof Error ? e.message : "Stream read error",
+        error: e instanceof Error ? e.message : liveT("journal.streamError"),
       }))
       return
     }

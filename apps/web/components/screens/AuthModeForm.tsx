@@ -3,9 +3,12 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { SaveStatus, SaveStatusValue } from "@/components/SaveStatus"
+import type { MessageKey } from "@/lib/i18n/messages/en"
+import { rich } from "@/lib/i18n/rich"
 
 type AuthMode = "cli" | "api"
 
@@ -14,20 +17,21 @@ type Props = {
   anthropicKeySet: boolean
 }
 
-const OPTIONS: { value: AuthMode; label: string; hint: string }[] = [
+const OPTIONS: { value: AuthMode; label: MessageKey; hint: MessageKey }[] = [
   {
     value: "cli",
-    label: "Claude Pro / Max subscription (CLI)",
-    hint: "Uses the OAuth session from `claude login`. No API key billing.",
+    label: "authMode.cli.label",
+    hint: "authMode.cli.hint",
   },
   {
     value: "api",
-    label: "Anthropic API key",
-    hint: "Pay-per-use via ANTHROPIC_API_KEY (stored in the keychain).",
+    label: "authMode.api.label",
+    hint: "authMode.api.hint",
   },
 ]
 
 export function AuthModeForm({ initialAuthMode, anthropicKeySet }: Props) {
+  const t = useT()
   const router = useRouter()
   const [selected, setSelected] = useState<AuthMode>(initialAuthMode)
   const [status, setStatus] = useState<SaveStatusValue>("idle")
@@ -40,9 +44,7 @@ export function AuthModeForm({ initialAuthMode, anthropicKeySet }: Props) {
 
   const save = async () => {
     if (apiBlocked) {
-      setError(
-        "Set ANTHROPIC_API_KEY in Credentials before switching to API mode.",
-      )
+      setError(t("authMode.needKey"))
       setStatus("error")
       return
     }
@@ -65,7 +67,7 @@ export function AuthModeForm({ initialAuthMode, anthropicKeySet }: Props) {
   return (
     <div className="space-y-4">
       <fieldset className="space-y-3" data-testid="auth-options">
-        <legend className="sr-only">Authentication mode</legend>
+        <legend className="sr-only">{t("authMode.legend")}</legend>
         {OPTIONS.map((opt) => (
           <Card key={opt.value}>
             <CardContent className="pt-6">
@@ -80,9 +82,9 @@ export function AuthModeForm({ initialAuthMode, anthropicKeySet }: Props) {
                   data-testid={`auth-radio-${opt.value}`}
                 />
                 <span className="flex flex-col">
-                  <span className="font-medium">{opt.label}</span>
+                  <span className="font-medium">{t(opt.label)}</span>
                   <span className="text-xs text-muted-foreground">
-                    {opt.hint}
+                    {t(opt.hint)}
                   </span>
                 </span>
               </label>
@@ -96,15 +98,14 @@ export function AuthModeForm({ initialAuthMode, anthropicKeySet }: Props) {
           className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
           data-testid="api-blocked"
         >
-          API mode requires <code className="font-mono">ANTHROPIC_API_KEY</code>
-          {" "}in the keychain. Open{" "}
-          <Link
-            href="/credentials"
-            className="underline underline-offset-2"
-          >
-            Credentials
-          </Link>{" "}
-          to set it, then come back.
+          {rich(t("authMode.blocked"), {
+            key: <code className="font-mono">ANTHROPIC_API_KEY</code>,
+            link: (
+              <Link href="/credentials" className="underline underline-offset-2">
+                {t("settings.credentials")}
+              </Link>
+            ),
+          })}
         </p>
       )}
 
@@ -114,7 +115,7 @@ export function AuthModeForm({ initialAuthMode, anthropicKeySet }: Props) {
           disabled={status === "saving" || selected === initialAuthMode}
           data-testid="auth-save"
         >
-          Save
+          {t("common.save")}
         </Button>
         <SaveStatus status={status} />
       </div>

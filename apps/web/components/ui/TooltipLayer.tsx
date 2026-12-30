@@ -21,9 +21,14 @@ export function TooltipLayer() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let current: HTMLElement | null = null
+    // Keeps the shown text in step with the anchor's data-tip: a toggle
+    // re-renders its tip after the tooltip was armed on focus (#721).
+    let observer: MutationObserver | null = null
 
     const hide = () => {
       clearTimeout(timer)
+      observer?.disconnect()
+      observer = null
       current = null
       setTip(null)
     }
@@ -35,10 +40,22 @@ export function TooltipLayer() {
       const el = target(e)
       if (el === current) return
       hide()
-      const text = el?.dataset.tip
-      if (!el || !text) return
+      if (!el || !el.dataset.tip) return
       current = el
-      timer = setTimeout(() => setTip({ text, anchor: el.getBoundingClientRect() }), TOOLTIP_DELAY_MS)
+      observer = new MutationObserver(() => {
+        const text = el.dataset.tip
+        if (!text) {
+          hide()
+          return
+        }
+        setTip((prev) => (prev ? { ...prev, text } : prev))
+      })
+      observer.observe(el, { attributes: true, attributeFilter: ["data-tip"] })
+      // Read the text when the delay ends, not when it started.
+      timer = setTimeout(() => {
+        const text = el.dataset.tip
+        if (text) setTip({ text, anchor: el.getBoundingClientRect() })
+      }, TOOLTIP_DELAY_MS)
     }
     const leaveWindow = (e: MouseEvent) => {
       if (!e.relatedTarget) hide()
@@ -52,6 +69,7 @@ export function TooltipLayer() {
     window.addEventListener("scroll", hide, true)
     return () => {
       clearTimeout(timer)
+      observer?.disconnect()
       document.removeEventListener("pointerover", enter)
       document.removeEventListener("focusin", enter)
       document.removeEventListener("focusout", hide)

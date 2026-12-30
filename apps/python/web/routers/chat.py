@@ -223,6 +223,9 @@ class ChatBody(BaseModel):
     # system prompt alongside today's briefing. Off by default so existing
     # clients pay no retrieval cost and see unchanged behavior.
     search_history: bool = False
+    # Sent from the Web UI's conversation mode (#717): the question is a speech
+    # transcript and the answer will be read aloud.
+    voice: bool = False
 
 
 class ChatPostResponse(BaseModel):
@@ -478,6 +481,19 @@ HISTORY_SEARCH_HINT = (
 )
 
 
+# Sent with every conversation-mode turn (#717). Per turn, like the briefing
+# search hint, since a session can mix spoken and typed questions.
+VOICE_CONVERSATION_HINT = (
+    "ユーザーは Web 画面の音声会話モードで話しています。質問は音声認識の文字起こしで、"
+    "あなたの回答は画面側で音声として読み上げられます。"
+    "「音声は届いていない」「読み上げはできない」とは答えないでください。"
+    "この会話の前半でそう答えていたなら、それは誤りです。前の発言に合わせず、この説明に従ってください。"
+    "声の種類や速さは、ブラウザと OS の読み上げ音声の設定で決まります。"
+    "話し言葉で、2〜4 文程度に短く答えてください。表・コードブロック・URL・箇条書きは使わないでください。"
+    "文字起こしに誤認識らしい箇所があれば、文脈から補って解釈してください。"
+)
+
+
 @router.post("/chat", status_code=202, response_model=ChatPostResponse)
 def post_chat(body: ChatBody, background_tasks: BackgroundTasks) -> ChatPostResponse:
     """Create a chat job and schedule the subprocess. Returns immediately
@@ -526,7 +542,10 @@ def post_chat(body: ChatBody, background_tasks: BackgroundTasks) -> ChatPostResp
     SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
     img_paths = _resolve_image_paths(body.image_paths, body.image_path)
     image_message: str | None = None
-    hint = HISTORY_SEARCH_HINT if read_briefings else None
+    # The CLI keeps only the last --append-system-prompt, so per-turn hints
+    # travel as one string.
+    hints = [h for h, on in ((HISTORY_SEARCH_HINT, read_briefings), (VOICE_CONVERSATION_HINT, body.voice)) if on]
+    hint = "\n\n".join(hints) or None
     base = build_cmd(body.date, briefing_file, session_file, history_context, vault_context, history_search_hint=hint)
     tool_flags = chat_tool_flags(read_briefings=read_briefings)
     if img_paths:
@@ -558,6 +577,8 @@ class JournalChatBody(BaseModel):
     days: int = Field(default=7, ge=1, le=31)
     image_path: str | None = None
     image_paths: list[str] = Field(default_factory=list, max_length=MAX_IMAGES_PER_MESSAGE)
+    # Conversation mode (#719): the question is a transcript, the answer is read aloud.
+    voice: bool = False
 
 
 def _gather_journal_context(days: int, max_chars: int | None = None) -> str:
@@ -614,13 +635,14 @@ def post_journal_chat(
     session_file = sessions_dir / today
 
     trusted_write_dirs = _safe_trusted_dirs(config.get_journal_chat_trusted_write_dirs())
+    turn_hint = VOICE_CONVERSATION_HINT if body.voice else None
     img_paths = _resolve_image_paths(body.image_paths, body.image_path)
     image_message: str | None = None
     if img_paths:
         image_message = _build_image_message(img_paths, body.question)
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs, turn_hint), "-p", *IMAGE_INPUT_FLAGS, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     else:
-        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
+        cmd = [*build_journal_cmd(today, context, session_file, trusted_write_dirs, turn_hint), "-p", body.question, *CHAT_STREAM_FLAGS, *chat_tool_flags(trusted_write_dirs)]
     env = build_env(auth_mode=state_mod.read_state().auth_mode)
 
     job = chat_job_store.create_job()

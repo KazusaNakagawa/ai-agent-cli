@@ -1,4 +1,5 @@
 "use client"
+import { useStableT } from "@/components/I18nProvider"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { ChatMessage } from "@/lib/chatStore"
@@ -48,6 +49,7 @@ export function useNotionSave({
   hydrated = false,
   onLocalSave,
 }: Options): UseNotionSave {
+  const t = useStableT()
   const [notionState, setNotionState] = useState<
     Record<number, NotionSaveState>
   >({})
@@ -132,12 +134,12 @@ export function useNotionSave({
           ...prev,
           [idx]: {
             status: "error",
-            error: e instanceof Error ? e.message : "Network error",
+            error: e instanceof Error ? e.message : t("common.networkError"),
           },
         }))
       }
     },
-    [messages],
+    [t, messages],
   )
 
   // Baseline = how many messages existed on the first hydrated render. Every
@@ -155,7 +157,8 @@ export function useNotionSave({
     for (let i = baselineRef.current; i < messages.length; i++) {
       const m = messages[i]
       // Skip failed / cancelled turns: there is no answer worth persisting.
-      if (m.role !== "assistant" || !m.content || m.error || m.cancelled) continue
+      // Spoken turns (#717) are often chatter; they stay saveable by hand.
+      if (m.role !== "assistant" || !m.content || m.error || m.cancelled || m.voice) continue
       if (autoSavedRef.current.has(i)) continue
       autoSavedRef.current.add(i)
       void saveToNotion(i)

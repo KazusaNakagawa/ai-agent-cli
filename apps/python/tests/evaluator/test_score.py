@@ -1,5 +1,8 @@
 import json
+from datetime import date
 from unittest.mock import patch
+
+import pytest
 
 from src.evaluator import score, storage
 
@@ -120,3 +123,27 @@ def test_score_claims_batch_fallback_on_bad_response(tmp_path, monkeypatch):
     with patch("src.evaluator.score.run_claude", side_effect=["garbage", single_out]):
         results = score.score_claims_batch(claims, _DATES)
     assert results[0]["verdict"] == "partial"
+
+
+@pytest.mark.parametrize("today, expected_calls", [
+    (date(2026, 6, 21), 0),
+    (date(2026, 6, 22), 0),  # last day of the window: its briefing may still be missing
+    (date(2026, 6, 23), 1),
+])
+def test_score_waits_until_window_closes(tmp_path, monkeypatch, today, expected_calls):
+    bdir = tmp_path / "briefing"
+    bdir.mkdir()
+    (bdir / "briefing_2026-06-19.md").write_text("後日本文", encoding="utf-8")
+    monkeypatch.setattr(storage, "BRIEFING_OUTPUT_DIR", bdir)
+    monkeypatch.setattr(storage, "CLAIMS_DIR", tmp_path / "claims")
+    monkeypatch.setattr(storage, "SCORES_DIR", tmp_path / "scores")
+    storage.save_json(tmp_path / "claims" / "2026-06-17.json", [
+        {"id": "2026-06-17-01", "theme": "t", "direction": "強気",
+         "targets": ["PLTR"], "horizon_days": 5, "type": "prediction"},
+    ])
+    batch_out = '[{"id":"x","verdict":"hit","confidence":0.9,"rationale":"r"}]'
+    with patch("src.evaluator.score.run_claude", return_value=batch_out) as mock_run:
+        score.score("2026-06-17", today=today)
+    assert mock_run.call_count == expected_calls
+    scores = storage.load_json(tmp_path / "scores" / "2026-06-17.json")
+    assert [s["verdict"] for s in scores] == ["hit"] * expected_calls

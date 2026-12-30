@@ -130,8 +130,8 @@ _LEGEND = (
     '<div class="legend">'
     '<b>このレポートの読み方</b>'
     '<ul>'
-    '<li><b>hit率</b> … 過去のブリーフィングの「見立て」が、後日のブリーフィング（真値）に'
-    '照らしてどれだけ当たったかの平均スコア。'
+    '<li><b>hit率</b> … 過去のブリーフィングの「見立て」が、後日のブリーフィングに'
+    '照らしてどれだけ当たったと LLM が判定したかの平均スコア。'
     '<span class="chip" style="background:hsla(0,65%,48%,.6);color:#fff">miss=0</span> / '
     '<span class="chip" style="background:hsla(60,65%,48%,.6)">partial=0.5</span> / '
     '<span class="chip" style="background:hsla(120,65%,48%,.6);color:#fff">hit=1.0</span> '
@@ -140,6 +140,15 @@ _LEGEND = (
     '<b>causal</b>＝「ある出来事が相場のこう動かした」という因果説明。</li>'
     '<li><b>件数</b> … 集計に使ったテーマ数。少ないほどブレやすい（1件なら 0 か 1 に振れる）。</li>'
     '</ul></div>'
+)
+
+
+_CAVEAT = (
+    '<div class="legend">'
+    '<b>判定の信頼性は未確認です。</b>'
+    'hit / partial / miss は、LLM が後日のブリーフィング（これも LLM の生成物）を読んで付けたもので、'
+    '人の判定や実際の値動きとの一致は保証されません。hit率は参考値として扱ってください。'
+    '</div>'
 )
 
 
@@ -164,8 +173,8 @@ def _build_html(agg: dict) -> str:
         "<title>ブリーフィング評価スコアカード</title>"
         f"<style>{_CSS}</style></head><body><div class=\"wrap\">"
         "<h1>ブリーフィング評価スコアカード</h1>"
-        '<div class="sub">後日のブリーフィングを真値とした、過去の見立ての的中率スコア</div>'
-        f"{_LEGEND}{cards}</div></body></html>\n"
+        '<div class="sub">後日のブリーフィングを参照して LLM が判定した、過去の見立ての的中率スコア</div>'
+        f"{_CAVEAT}{_LEGEND}{cards}</div></body></html>\n"
     )
 
 

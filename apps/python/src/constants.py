@@ -90,7 +90,10 @@ BRIEFING_SKIP_IF_EXISTS: bool = True
 
 # Notion
 NOTION_CHAR_LIMIT = 2000
-NOTION_INLINE_RE = re.compile(r"\*\*(.+?)\*\*|\[([^\]]+)\]\((https?://[^\)]+)\)")
+# Matches **bold** or the opening of a link, "[label](https://". The rest of the
+# URL is found with str.find: matching it here, or allowing "[" in the label,
+# rescans the line from every "[" (CodeQL py/polynomial-redos).
+NOTION_INLINE_RE = re.compile(r"\*\*(.+?)\*\*|\[([^\[\]]+)\]\((https?://)")
 NOTION_LABEL_COLON_RE = re.compile(r"^([-*]\s+|(\d+)\.\s+)?([^：\n]{1,30}：)(.+)")
 NOTION_LIST_TYPES = {"numbered_list_item", "bulleted_list_item"}
 NOTION_INDENT_RE = re.compile(r"^( {2,}|\t)([-*]|\d+\.)\s+(.*)")

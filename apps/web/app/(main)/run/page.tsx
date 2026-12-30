@@ -1,12 +1,14 @@
 import { RunForm } from "@/components/screens/RunForm"
+import { getServerT } from "@/lib/i18n/server"
 
-export default function RunPage() {
+export default async function RunPage() {
+  const t = await getServerT()
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-xl font-semibold">Run</h2>
+        <h2 className="text-xl font-semibold">{t("nav.run")}</h2>
         <p className="text-sm text-muted-foreground">
-          Trigger the briefing pipeline immediately and watch it finish.
+          {t("run.description")}
         </p>
       </header>
       <RunForm />

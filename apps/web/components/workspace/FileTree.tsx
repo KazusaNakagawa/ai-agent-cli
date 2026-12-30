@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { colorForFile } from "@/lib/fileColors"
 import { listChildren, SKIP_DIR_NAMES, type DirChild, type IndexedFile } from "@/lib/fsAccess"
 import { fuzzySearch } from "@/lib/fuzzy"
@@ -169,6 +170,7 @@ function TreeRow({
 }
 
 export function FileTree() {
+  const t = useT()
   const { root, rootName, needsReopen, openFolder, fileIndex, indexing } = useWorkspaceState()
   const [entries, setEntries] = useState<DirChild[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -206,13 +208,13 @@ export function FileTree() {
             {rootName}
           </span>
         ) : (
-          "Open Folder…"
+          t("workspace.openFolder")
         )}
       </button>
 
       {needsReopen && root === null ? (
         <p className="px-1 text-xs text-muted-foreground">
-          Reopen the folder to grant access again.
+          {t("workspace.reopen")}
         </p>
       ) : null}
 
@@ -223,7 +225,7 @@ export function FileTree() {
             type="text"
             value={nameFilter}
             onChange={(e) => setNameFilter(e.target.value)}
-            placeholder={indexing ? "Indexing…" : "Filter by filename…"}
+            placeholder={indexing ? t("workspace.indexing") : t("workspace.filter")}
             className="w-full rounded border bg-background py-1 pl-6 pr-2 text-xs"
             data-testid="workspace-name-filter"
           />
@@ -235,8 +237,8 @@ export function FileTree() {
           <button
             type="button"
             onClick={() => setExpandGen((g) => g + 1)}
-            data-tip="Expand all"
-            aria-label="Expand all"
+            data-tip={t("workspace.expandAll")}
+            aria-label={t("workspace.expandAll")}
             data-testid="workspace-expand-all"
             className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           >
@@ -245,8 +247,8 @@ export function FileTree() {
           <button
             type="button"
             onClick={() => setCollapseGen((g) => g + 1)}
-            data-tip="Collapse all"
-            aria-label="Collapse all"
+            data-tip={t("workspace.collapseAll")}
+            aria-label={t("workspace.collapseAll")}
             data-testid="workspace-collapse-all"
             className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           >
@@ -260,12 +262,12 @@ export function FileTree() {
           filteredFiles.length > 0 ? (
             filteredFiles.map((file) => <FilteredFileRow key={file.path} file={file} />)
           ) : (
-            <p className="p-2 text-xs text-muted-foreground">No matching files</p>
+            <p className="p-2 text-xs text-muted-foreground">{t("workspace.noMatch")}</p>
           )
         ) : error !== null ? (
           <p className="p-2 text-xs text-destructive">{error}</p>
         ) : root === null ? null : entries === null ? (
-          <p className="p-2 text-xs text-muted-foreground">Loading…</p>
+          <p className="p-2 text-xs text-muted-foreground">{t("common.loading")}</p>
         ) : (
           entries.map((entry) => (
             <TreeRow

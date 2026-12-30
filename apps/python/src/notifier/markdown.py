@@ -19,18 +19,30 @@ def _parse_inline(text: str) -> list[dict]:
     the text so it never exceeds the 2000-character limit.
     """
     rich_texts: list[dict] = []
-    pos = 0
+    pos = 0  # end of the text already emitted
+    search_from = 0
+    last_paren = text.rfind(")")
 
-    for m in NOTION_INLINE_RE.finditer(text):
+    while m := NOTION_INLINE_RE.search(text, search_from):
+        end = m.end()
+        if m.group(1) is None:
+            # A link needs a non-empty rest of the URL and a closing ")". Comparing
+            # with last_paren first avoids a scan to the end for each unclosed link.
+            close = text.find(")", end) if end < last_paren else -1
+            if close <= end:
+                search_from = m.start() + 1
+                continue
+            end = close + 1
+
         if m.start() > pos:
             rich_texts.extend(_plain_chunks(text[pos:m.start()]))
 
         if m.group(1) is not None:
             rich_texts.extend(_plain_chunks(m.group(1), bold=True))
         else:
-            rich_texts.extend(_link_chunks(m.group(2), m.group(3)))
+            rich_texts.extend(_link_chunks(m.group(2), text[m.start(3):close]))
 
-        pos = m.end()
+        pos = search_from = end
 
     if pos < len(text):
         rich_texts.extend(_plain_chunks(text[pos:]))

@@ -16,6 +16,8 @@ export type ChatMessage = {
   cancelled?: boolean
   // Briefing date an answer was about (assistant turns).
   date?: string
+  // Asked in conversation mode (#717): not auto-saved to Notion.
+  voice?: boolean
 }
 
 export type ChatStateContextValue = {
@@ -49,7 +51,8 @@ function isChatMessage(value: unknown): value is ChatMessage {
     typeof m.content === "string" &&
     (m.error === undefined || m.error === null || typeof m.error === "string") &&
     (m.cancelled === undefined || typeof m.cancelled === "boolean") &&
-    (m.date === undefined || typeof m.date === "string")
+    (m.date === undefined || typeof m.date === "string") &&
+    (m.voice === undefined || typeof m.voice === "boolean")
   )
 }
 

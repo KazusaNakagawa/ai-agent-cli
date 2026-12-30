@@ -1,6 +1,7 @@
 "use client"
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Button } from "@/components/ui/button"
 
 type Status = "idle" | "busy" | "success" | "error"
@@ -12,6 +13,7 @@ function filenameFrom(header: string | null, fallback: string): string {
 }
 
 export function OutputExportPanel() {
+  const t = useT()
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState<string | null>(null)
   const busy = status === "busy"
@@ -23,7 +25,7 @@ export function OutputExportPanel() {
     try {
       res = await fetch("/api/export", { cache: "no-store" })
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
       setStatus("error")
       return
     }
@@ -51,8 +53,7 @@ export function OutputExportPanel() {
   return (
     <div className="space-y-2" data-testid="output-export-panel">
       <p className="text-xs text-muted-foreground">
-        Download all output and input files (briefing, journal, eval, images…) as a zip for backup
-        or migration.
+        {t("export.description")}
       </p>
       <Button
         size="sm"
@@ -61,14 +62,14 @@ export function OutputExportPanel() {
         disabled={busy}
         data-testid="output-export"
       >
-        {busy ? "Preparing…" : "Download archive zip"}
+        {busy ? t("export.preparing") : t("export.download")}
       </Button>
       {status === "success" && (
         <p
           className="text-xs text-green-600 dark:text-green-400"
           data-testid="output-export-success"
         >
-          Downloaded
+          {t("export.downloaded")}
         </p>
       )}
       {error && (

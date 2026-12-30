@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api"
+import { getServerT } from "@/lib/i18n/server"
 import { AuthModeForm } from "@/components/screens/AuthModeForm"
 
 type Initial = {
@@ -28,13 +29,14 @@ async function loadInitial(): Promise<Initial> {
 export const dynamic = "force-dynamic"
 
 export default async function AuthPage() {
+  const t = await getServerT()
   const initial = await loadInitial()
   return (
     <div className="space-y-4">
       <header>
-        <h2 className="text-xl font-semibold">Auth</h2>
+        <h2 className="text-xl font-semibold">{t("settings.auth")}</h2>
         <p className="text-sm text-muted-foreground">
-          How ai-agent talks to Claude. Switch any time.
+          {t("authPanel.description")}
         </p>
       </header>
       <AuthModeForm

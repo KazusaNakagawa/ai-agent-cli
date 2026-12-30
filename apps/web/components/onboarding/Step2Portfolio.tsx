@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Input } from "@/components/ui/input"
 import { BriefingConfig, WatchSector } from "@/lib/config-types"
 import { WizardData } from "./Wizard"
@@ -47,6 +48,7 @@ export function Step2Portfolio({
 }: Props) {
   const [tickersRaw, setTickersRaw] = useState<string>(data.tickers.join(", "))
   const [themesRaw, setThemesRaw] = useState<string>(data.themes.join(", "))
+  const t = useT()
   const [busy, setBusy] = useState(false)
 
   // Lets the wizard hold back "Skip setup" while this step is saving.
@@ -96,7 +98,7 @@ export function Step2Portfolio({
       setData((prev) => ({ ...prev, tickers, themes }))
       onNext()
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error")
+      setError(e instanceof Error ? e.message : t("common.networkError"))
     } finally {
       setBusy(false)
     }
@@ -105,17 +107,17 @@ export function Step2Portfolio({
   return (
     <WizardShell
       step={step}
-      title="Portfolio basics"
-      description="Comma-separated. You can edit watch sectors later."
+      title={t("step2.title")}
+      description={t("step2.description")}
       busy={busy}
       error={error}
-      primaryLabel="Next"
+      primaryLabel={t("common.next")}
       primaryDisabled={!canSubmit}
       onPrimary={submit}
       onBack={onBack}
     >
       <label className="block space-y-1">
-        <span className="text-sm font-medium">Tickers</span>
+        <span className="text-sm font-medium">{t("step2.tickers")}</span>
         <Input
           value={tickersRaw}
           onChange={(e) => setTickersRaw(e.target.value)}
@@ -123,11 +125,11 @@ export function Step2Portfolio({
           data-testid="tickers-input"
         />
         <span className="text-xs text-muted-foreground">
-          At least one ticker is required.
+          {t("step2.tickersRequired")}
         </span>
       </label>
       <label className="block space-y-1">
-        <span className="text-sm font-medium">Themes</span>
+        <span className="text-sm font-medium">{t("step2.themes")}</span>
         <Input
           value={themesRaw}
           onChange={(e) => setThemesRaw(e.target.value)}

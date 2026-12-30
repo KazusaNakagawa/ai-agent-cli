@@ -1,6 +1,8 @@
 "use client"
 import { ArrowUp, Mic, Square } from "lucide-react"
-import { useEffect, useRef, type KeyboardEvent } from "react"
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react"
+
+import { useT } from "@/components/I18nProvider"
 
 import { Button } from "@/components/ui/button"
 import { ImageAttachArea } from "@/components/ui/ImageAttachArea"
@@ -35,6 +37,8 @@ type Props = {
   searchHistory?: boolean
   onToggleSearchHistory?: (value: boolean) => void
   placeholder?: string
+  /** Extra buttons rendered right after the mic (Q&A's conversation mode). */
+  extraControls?: ReactNode
   /** Accessible name of the round send button. */
   sendLabel?: string
   cancelLabel?: string
@@ -64,12 +68,14 @@ export function ChatComposer({
   onHistoryKeyDown,
   searchHistory = false,
   onToggleSearchHistory,
-  placeholder = "Ask about today's briefing…",
-  sendLabel = "Send",
-  cancelLabel = "Cancel",
+  placeholder,
+  extraControls,
+  sendLabel,
+  cancelLabel,
   sendDisabled = false,
   secondaryAction,
 }: Props) {
+  const t = useT()
   const composingRef = useRef(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const {
@@ -113,7 +119,7 @@ export function ChatComposer({
         <div className="px-3 pt-3">
           <textarea
             ref={textareaRef}
-            aria-label="Chat message"
+            aria-label={t("chat.message")}
             value={input}
             onChange={(e) => {
               setInput(e.target.value)
@@ -134,7 +140,7 @@ export function ChatComposer({
               }
               onHistoryKeyDown?.(e)
             }}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("chat.askToday")}
             rows={2}
             className="w-full resize-none overflow-hidden bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
             data-testid="chat-input"
@@ -160,13 +166,14 @@ export function ChatComposer({
               className="rounded-full"
               onClick={() => onToggleMic(input)}
               data-testid="mic-button"
-              aria-label={listening ? "音声入力停止" : "音声入力開始"}
+              aria-label={listening ? t("chat.micStop") : t("chat.micStart")}
               aria-pressed={listening}
-              data-tip={listening ? "音声入力停止" : "音声入力開始 (ja-JP)"}
+              data-tip={listening ? t("chat.micStop") : t("chat.micStartTip")}
             >
               {listening ? <Square aria-hidden className="h-4 w-4" /> : <Mic aria-hidden className="h-4 w-4" />}
             </Button>
           )}
+          {extraControls}
           {onToggleSearchHistory && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <input
@@ -176,7 +183,7 @@ export function ChatComposer({
                 disabled={busy}
                 data-testid="search-history-toggle"
               />
-              過去ブリーフィングを検索
+              {t("chat.searchHistory")}
             </label>
           )}
           <div className="flex-1" />
@@ -187,9 +194,9 @@ export function ChatComposer({
               className="rounded-full"
               onClick={onCancel}
               data-testid="cancel-button"
-              data-tip="送信中の応答を中止 (Esc)"
+              data-tip={t("chat.cancelTip")}
             >
-              {cancelLabel}
+              {cancelLabel ?? t("common.cancel")}
             </Button>
           ) : (
             <>
@@ -201,7 +208,7 @@ export function ChatComposer({
                   className="shrink-0 rounded-full"
                   onClick={secondaryAction.onClick}
                   disabled={!hasText || uploading || hasImages || Boolean(secondaryAction.disabled)}
-                  title={hasImages ? "Remove attached images to save as text" : undefined}
+                  title={hasImages ? t("chat.removeImagesToSave") : undefined}
                   data-testid="secondary-action-button"
                 >
                   {secondaryAction.label}
@@ -213,7 +220,7 @@ export function ChatComposer({
                 data-testid="send-button"
                 size="icon"
                 className="shrink-0 rounded-full"
-                aria-label={sendLabel}
+                aria-label={sendLabel ?? t("chat.send")}
               >
                 <ArrowUp aria-hidden className="h-4 w-4" />
               </Button>
@@ -235,7 +242,7 @@ export function ChatComposer({
           className="px-2 pt-2 text-xs text-muted-foreground"
           data-testid="mic-unsupported"
         >
-          Voice input is unavailable in this browser (Chrome / Edge supported).
+          {t("chat.micUnsupported")}
         </p>
       )}
     </div>

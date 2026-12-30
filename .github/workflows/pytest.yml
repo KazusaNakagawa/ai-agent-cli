@@ -34,11 +34,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check whether Python code changed
+      - name: Check whether Python code or the guide changed
         id: changed
         uses: ./.github/actions/changed-paths
         with:
-          pattern: '^(apps/python/|\.github/(workflows/pytest\.yml$|actions/changed-paths/))'
+          # The guide paths are inputs of tests/test_guide_search_index.py (#701).
+          pattern: '^(apps/python/|docs/(index\.html$|guide/|assets/)|scripts/build_guide_index\.py$|\.github/(workflows/pytest\.yml$|actions/changed-paths/))'
           base-sha: ${{ github.event.pull_request.base.sha }}
 
       - uses: actions/setup-python@v5

@@ -22,6 +22,11 @@ def followup_dates(base: str, horizon: int, all_dates: list[str]) -> list[str]:
     return [d for d in all_dates if lo < date.fromisoformat(d) <= hi]
 
 
+def window_closed(base: str, horizon: int, today: date) -> bool:
+    """Return True once every briefing in the claim's window can exist."""
+    return today > date.fromisoformat(base) + timedelta(days=horizon)
+
+
 def parse_verdict(raw: str) -> dict:
     text = raw.strip()
     m = _FENCE_RE.search(text)
@@ -171,7 +176,13 @@ def score_claims_batch(
     return resolved + fallback
 
 
-def score(target: str = "all") -> None:
+def score(target: str = "all", today: date | None = None) -> None:
+    """Score claims whose window has closed.
+
+    Claims with an open window are left out of the scores file, so a later run
+    picks them up. A verdict is never revisited once it is final.
+    """
+    today = today or date.today()
     all_dates = storage.list_briefing_dates()
     dates = all_dates if target == "all" else [target]
     for date_str in dates:
@@ -190,7 +201,7 @@ def score(target: str = "all") -> None:
             prev = existing.get(claim["id"])
             if prev and prev["verdict"] != "unresolved":
                 finalized.append(prev)
-            else:
+            elif window_closed(claim["id"][:10], claim["horizon_days"], today):
                 pending.append(claim)
 
         if not pending:

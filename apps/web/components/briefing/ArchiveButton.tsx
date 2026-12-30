@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Toast, ToastViewport } from "@/components/ui/toast"
 
 type Status = "idle" | "running" | "done" | "error"
@@ -12,6 +13,7 @@ type Status = "idle" | "running" | "done" | "error"
  * is deliberately not rendered: it lists every zipped file and local paths.
  */
 export function ArchiveButton() {
+  const t = useT()
   const [status, setStatus] = useState<Status>("idle")
   const [message, setMessage] = useState<string>("")
 
@@ -27,7 +29,7 @@ export function ArchiveButton() {
         return
       }
       setStatus("done")
-      setMessage(typeof data?.message === "string" && data.message.trim() ? data.message : "Archive complete.")
+      setMessage(typeof data?.message === "string" && data.message.trim() ? data.message : t("briefing.archived"))
     } catch (e) {
       setStatus("error")
       setMessage(String(e))
@@ -44,7 +46,7 @@ export function ArchiveButton() {
         disabled={status === "running"}
         className="rounded border px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
       >
-        {status === "running" ? "Archiving…" : "Archive last month"}
+        {status === "running" ? t("briefing.archiving") : t("briefing.archiveLast")}
       </button>
       {showToast && (
         <ToastViewport>

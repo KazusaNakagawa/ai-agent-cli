@@ -287,3 +287,58 @@ class TestJournalChatVision:
         )
         assert resp.status_code == 400
         assert "Invalid image path" in resp.json()["detail"]
+
+
+# ----- Voice conversation mode (#719) -----------------------------------
+
+
+def _resume_session(journal_dir):
+    sessions = journal_dir / ".sessions"
+    sessions.mkdir(exist_ok=True)
+    (sessions / journal_store.today()).write_text("saved-uuid-xyz")
+
+
+async def test_voice_tells_a_new_session_the_answer_is_read_aloud(
+    authed_client, journal_dir, monkeypatch
+):
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    response = await authed_client.post("/api/journal/chat", json={"question": "q", "voice": True})
+
+    assert response.status_code == 202
+    cmd = factory.calls[0][0]
+    assert cmd.count("--append-system-prompt") == 1
+    prompt = cmd[cmd.index("--append-system-prompt") + 1]
+    assert "Day two note." in prompt
+    assert "読み上げ" in prompt
+
+
+async def test_voice_on_resume_sends_the_hint(authed_client, journal_dir, monkeypatch):
+    _resume_session(journal_dir)
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    await authed_client.post("/api/journal/chat", json={"question": "q", "voice": True})
+
+    cmd = factory.calls[0][0]
+    assert "--resume" in cmd
+    assert cmd.count("--append-system-prompt") == 1
+    assert "読み上げ" in cmd[cmd.index("--append-system-prompt") + 1]
+
+
+async def test_without_voice_resume_sends_no_hint(authed_client, journal_dir, monkeypatch):
+    _resume_session(journal_dir)
+    factory = _make_popen()
+    monkeypatch.setattr("web.routers.chat.subprocess.Popen", factory)
+
+    await authed_client.post("/api/journal/chat", json={"question": "q"})
+
+    cmd = factory.calls[0][0]
+    assert "--resume" in cmd
+    assert "--append-system-prompt" not in cmd
+
+
+async def test_rejects_a_non_boolean_voice(authed_client, journal_dir):
+    response = await authed_client.post("/api/journal/chat", json={"question": "q", "voice": "maybe"})
+    assert response.status_code == 422

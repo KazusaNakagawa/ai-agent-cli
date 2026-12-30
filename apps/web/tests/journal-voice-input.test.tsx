@@ -84,7 +84,7 @@ describe("JournalScreen voice input", () => {
 
     // Initial state: not listening.
     expect(micButton).toHaveAttribute("aria-pressed", "false")
-    expect(micButton).toHaveAttribute("aria-label", "音声入力開始")
+    expect(micButton).toHaveAttribute("aria-label", "Start voice input")
     expect(micButton.querySelector("svg.lucide-mic")).toBeInTheDocument()
 
     fireEvent.click(micButton)
@@ -92,7 +92,7 @@ describe("JournalScreen voice input", () => {
     // FakeRecognition.start() emits synchronously, so the transcript lands
     // before we assert the toggled-on state below.
     expect(micButton).toHaveAttribute("aria-pressed", "true")
-    expect(micButton).toHaveAttribute("aria-label", "音声入力停止")
+    expect(micButton).toHaveAttribute("aria-label", "Stop voice input")
     expect(micButton.querySelector("svg.lucide-square")).toBeInTheDocument()
 
     const textarea = screen.getByPlaceholderText(
@@ -104,7 +104,7 @@ describe("JournalScreen voice input", () => {
     fireEvent.click(micButton)
 
     expect(micButton).toHaveAttribute("aria-pressed", "false")
-    expect(micButton).toHaveAttribute("aria-label", "音声入力開始")
+    expect(micButton).toHaveAttribute("aria-label", "Start voice input")
     expect(micButton.querySelector("svg.lucide-mic")).toBeInTheDocument()
   })
 

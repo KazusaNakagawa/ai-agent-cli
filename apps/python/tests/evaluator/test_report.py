@@ -32,6 +32,9 @@ def test_build_html_contains_scorecard_structure():
     }
     html = report._build_html(agg)
     assert "<!doctype html>" in html
+    # The verdicts come from an LLM judge, so the reader must see the caveat first.
+    assert html.index("判定の信頼性は未確認") < html.index("type別 hit率")
+    assert "真値" not in html
     assert "ブリーフィング評価スコアカード" in html
     assert "prediction" in html
     assert "PLTR" in html

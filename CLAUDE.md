@@ -61,6 +61,7 @@ bin/quality-gate.sh fast    # Before calling a change done: escape-hatch check, 
 ## UI Verification
 
 - When fixing or changing a screen in `apps/web`, verify the behavior in a real browser via Playwright (`apps/web/e2e/`, or an ad hoc script run from `apps/web` with `node script.mjs` using `@playwright/test`'s `chromium`) instead of relying on code reading alone. Reproduce the reported issue first, then confirm the fix removes it.
+- The user's dev server (`bin/serve.sh`: API 8000 + `next dev` 3000) usually runs from this checkout. Never run a second Next.js process against the same `apps/web/.next`: a build or second dev server overwrites it and every page returns 500. Use `NEXT_DIST_DIR=.next-<name>` (gitignored), then `git restore apps/web/next-env.d.ts apps/web/tsconfig.json`, which `next build` rewrites. Do not run `bin/quality-gate.sh full` while the dev server runs. Details: [AGENTS.md](AGENTS.md).
 - Before a release, and for any change to a feature that uses an optional dependency (Ollama, OS keychain, Notion, macOS-only tools), run `docs/guides/e2e-checklist.md` in every environment it lists (clone, `npx`, Docker). A PR that adds a feature, screen or external dependency adds its row there, including what the user sees when the dependency is missing.
 
 ## Code Style

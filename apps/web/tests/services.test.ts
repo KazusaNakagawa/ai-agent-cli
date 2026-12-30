@@ -25,7 +25,7 @@ describe("SERVICES", () => {
   it("monitor owns exactly one item routed to /monitor", () => {
     const monitor = SERVICES.find((s) => s.id === "monitor")!
     expect(monitor.items).toEqual([
-      { href: "/monitor", label: "Monitor", icon: Activity },
+      { href: "/monitor", label: "Monitor", labelKey: "nav.monitor", icon: Activity },
     ])
   })
 

@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
+import { useT } from "@/components/I18nProvider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -20,23 +21,26 @@ import {
   fetchCredentialSources,
   fetchCredentialStorage,
 } from "@/lib/credentials"
+import type { MessageKey } from "@/lib/i18n/messages/en"
+import { rich } from "@/lib/i18n/rich"
 
 type Props = { initial: Record<string, boolean> }
 
-type Field = { name: string; label: string }
+type Field = { name: string; label: MessageKey }
 
 // Mirrors apps/python/src/credentials.ALLOWED_KEYS so the UI lists exactly
 // what the backend will accept.
 const FIELDS: Field[] = [
-  { name: "DISCORD_TOKEN", label: "Discord bot token" },
-  { name: "CHANNEL_ID", label: "Discord channel id" },
-  { name: "NOTION_API_KEY", label: "Notion integration key" },
-  { name: "NOTION_DATABASE_ID", label: "Notion database id" },
-  { name: "NOTION_DATABASE_ID_JOURNAL", label: "Notion journal database id" },
-  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key" },
+  { name: "DISCORD_TOKEN", label: "cred.DISCORD_TOKEN" },
+  { name: "CHANNEL_ID", label: "cred.CHANNEL_ID" },
+  { name: "NOTION_API_KEY", label: "cred.NOTION_API_KEY" },
+  { name: "NOTION_DATABASE_ID", label: "cred.NOTION_DATABASE_ID" },
+  { name: "NOTION_DATABASE_ID_JOURNAL", label: "cred.NOTION_DATABASE_ID_JOURNAL" },
+  { name: "ANTHROPIC_API_KEY", label: "cred.ANTHROPIC_API_KEY" },
 ]
 
 export function CredentialsForm({ initial }: Props) {
+  const t = useT()
   const router = useRouter()
   const [status, setStatus] = useState<Record<string, boolean>>(initial)
   const [editing, setEditing] = useState<Field | null>(null)
@@ -82,7 +86,7 @@ export function CredentialsForm({ initial }: Props) {
     if (!editing) return
     const value = draft.trim()
     if (value === "") {
-      setError("Value is required")
+      setError(t("cred.valueRequired"))
       return
     }
     setBusy(editing.name)
@@ -126,9 +130,9 @@ export function CredentialsForm({ initial }: Props) {
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground" data-testid="credential-storage">
         {filePath
-          ? `Stored as plain text in ${filePath} (this machine has no OS keychain).`
-          : "Stored in the OS keychain."}{" "}
-        Existing values are never shown — only whether each key is set.
+          ? t("cred.storedFile", { path: filePath })
+          : t("cred.storedKeychain")}{" "}
+        {t("cred.neverShown")}
       </p>
       {FIELDS.map((f) => {
         const set = Boolean(status[f.name])
@@ -136,7 +140,7 @@ export function CredentialsForm({ initial }: Props) {
           <Card key={f.name}>
             <CardContent className="flex items-center justify-between gap-4 pt-6">
               <div className="space-y-1">
-                <p className="font-medium">{f.label}</p>
+                <p className="font-medium">{t(f.label)}</p>
                 <p className="text-xs font-mono text-muted-foreground">
                   {f.name}
                 </p>
@@ -147,19 +151,19 @@ export function CredentialsForm({ initial }: Props) {
                     variant="outline"
                     data-tip={
                       filePath
-                        ? `Stored as plain text in ${filePath}.`
-                        : "Read from .env or the shell, not the OS keychain. Set it here, then remove it from .env."
+                        ? t("cred.envFileTip", { path: filePath })
+                        : t("cred.envTip")
                     }
                     data-testid={`source-env-${f.name}`}
                   >
-                    From .env
+                    {t("cred.fromEnv")}
                   </Badge>
                 )}
                 <Badge
                   variant={set ? "default" : "secondary"}
                   data-testid={`status-${f.name}`}
                 >
-                  {set ? "Set" : "Not set"}
+                  {set ? t("cred.set") : t("cred.notSet")}
                 </Badge>
                 <Button
                   variant="outline"
@@ -168,7 +172,7 @@ export function CredentialsForm({ initial }: Props) {
                   disabled={busy === f.name}
                   data-testid={`update-${f.name}`}
                 >
-                  {set ? "Update" : "Set"}
+                  {set ? t("cred.update") : t("cred.setAction")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -179,7 +183,7 @@ export function CredentialsForm({ initial }: Props) {
                   disabled={!set || (!filePath && sources[f.name] === "env") || busy === f.name}
                   data-testid={`delete-${f.name}`}
                 >
-                  Delete
+                  {t("common.delete")}
                 </Button>
               </div>
             </CardContent>
@@ -198,13 +202,17 @@ export function CredentialsForm({ initial }: Props) {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {status[editing.name] ? "Update" : "Set"} {editing.label}
+                  {t(status[editing.name] ? "cred.dialogTitleUpdate" : "cred.dialogTitleSet", {
+                    label: t(editing.label),
+                  })}
                 </DialogTitle>
                 <DialogDescription>
-                  {filePath
-                    ? `Stored as plain text in ${filePath} (this machine has no OS keychain) as`
-                    : "Stored in the OS keychain under"}
-                  <code className="ml-1 font-mono">{editing.name}</code>.
+                  {rich(
+                    filePath
+                      ? t("cred.dialogFile", { path: filePath })
+                      : t("cred.dialogKeychain"),
+                    { name: <code className="font-mono">{editing.name}</code> },
+                  )}
                 </DialogDescription>
               </DialogHeader>
               <SecretInput
@@ -230,14 +238,14 @@ export function CredentialsForm({ initial }: Props) {
               )}
               <DialogFooter>
                 <Button variant="ghost" onClick={closeEdit}>
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   onClick={() => void save()}
                   disabled={busy === editing.name}
                   data-testid="credential-save"
                 >
-                  Save
+                  {t("common.save")}
                 </Button>
               </DialogFooter>
             </>

@@ -1,6 +1,8 @@
 "use client"
 import { useRef } from "react"
 
+import { useT } from "@/components/I18nProvider"
+
 import {
   axisLabelIndices,
   formatMetricValue,
@@ -38,12 +40,13 @@ export function UsageBarChart({
   activeIndex = null,
   onActiveChange,
 }: Props) {
+  const t = useT()
   const barRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   if (records.length === 0) {
     return (
       <p data-testid="usage-chart-empty" className="text-sm text-muted-foreground">
-        No usage records for this date.
+        {t("usage.noRecords")}
       </p>
     )
   }
@@ -84,7 +87,7 @@ export function UsageBarChart({
     <div
       data-testid="usage-bar-chart"
       role="group"
-      aria-label="Usage bar chart"
+      aria-label={t("usage.barChart")}
       // pt-6 keeps the top y-tick label (translated up 50%) clear of the heading,
       // even with wide 6-digit token counts in the "All" view.
       className="flex pt-6"
@@ -219,7 +222,7 @@ export function UsageBarChart({
           {TOKEN_SEGMENTS.map((seg) => (
             <li key={seg.key} className="flex items-center gap-1.5">
               <span className={cn("h-2.5 w-2.5 rounded-sm", seg.swatchClassName)} aria-hidden />
-              {seg.label}
+              {t(`usage.segment.${seg.key}`)}
             </li>
           ))}
         </ul>

@@ -26,19 +26,22 @@ def _reset_warnings():
     "model, expected",
     [
         # (input, output, cache_write_5m, cache_write_1h, cache_read)
+        ("claude-fable-5-2", (8.00, 40.00, 10.00, 16.00, 0.20)),
+        ("claude-opus-5-6", (4.00, 20.00, 5.00, 8.00, 0.20)),
+        ("claude-sonnet-5-6", (2.00, 10.00, 2.50, 4.00, 0.10)),
         ("claude-opus-5-5", (4.00, 20.00, 5.00, 8.00, 0.20)),
         ("claude-sonnet-5-5", (2.00, 10.00, 2.50, 4.00, 0.10)),
     ],
 )
-def test_claude_5_5_models_are_priced(model, expected, caplog):
+def test_claude_5_5_and_5_6_models_are_priced(model, expected, caplog):
     with caplog.at_level(logging.WARNING, logger="src.claude_rates"):
         assert rate_for(model) == expected
     assert "no rate table entry" not in caplog.text
 
 
-def test_opus_5_5_cache_read_is_5_percent_of_input():
-    # Opus/Sonnet 5.5 publish their own cache-hit multiplier (0.05x, not 0.1x).
-    for model in ("claude-opus-5-5", "claude-sonnet-5-5"):
+def test_opus_and_sonnet_cache_read_is_5_percent_of_input():
+    # Opus/Sonnet 5.5 and 5.6 publish their own cache-hit multiplier (0.05x, not 0.1x).
+    for model in ("claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5"):
         in_rate, _, _, _, cr_rate = RATES[model]
         assert cr_rate == pytest.approx(in_rate * 0.05)
 

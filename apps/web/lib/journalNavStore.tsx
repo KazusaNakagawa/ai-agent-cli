@@ -1,5 +1,6 @@
 "use client"
 import { usePathname } from "next/navigation"
+import { useStableT } from "@/components/I18nProvider"
 import {
   createContext,
   useCallback,
@@ -68,6 +69,7 @@ export type JournalNavContextValue = {
 const JournalNavContext = createContext<JournalNavContextValue | null>(null)
 
 export function JournalNavProvider({ children }: { children: ReactNode }) {
+  const t = useStableT()
   const [entries, setEntries] = useState<JournalEntry[]>([])
   const [entriesLoaded, setEntriesLoaded] = useState(false)
   const [entriesError, setEntriesError] = useState<string | null>(null)
@@ -99,7 +101,7 @@ export function JournalNavProvider({ children }: { children: ReactNode }) {
       setEntriesError(null)
       const res = await fetch("/api/journal", { cache: "no-store" })
       if (!res.ok) {
-        setEntriesError(`Failed to load entries (HTTP ${res.status})`)
+        setEntriesError(t("journal.loadFailed", { status: res.status }))
         return
       }
       const data = (await res.json()) as { entries: JournalEntry[] }
@@ -107,9 +109,9 @@ export function JournalNavProvider({ children }: { children: ReactNode }) {
       setEntriesLoaded(true)
       return data.entries
     } catch (e) {
-      setEntriesError(`Failed to load entries: ${String(e)}`)
+      setEntriesError(t("journal.loadFailedError", { error: String(e) }))
     }
-  }, [])
+  }, [t])
 
   const loadEntry = useCallback(
     async (entryId: string) => {
@@ -162,15 +164,15 @@ export function JournalNavProvider({ children }: { children: ReactNode }) {
       setEntriesError(null)
       const res = await fetch("/api/journal/trash", { cache: "no-store" })
       if (!res.ok) {
-        setEntriesError(`Failed to load trash (HTTP ${res.status})`)
+        setEntriesError(t("journal.trashLoadFailed", { status: res.status }))
         return
       }
       const data = (await res.json()) as { entries: JournalEntry[] }
       setTrash(data.entries)
     } catch (e) {
-      setEntriesError(`Failed to load trash: ${String(e)}`)
+      setEntriesError(t("journal.trashLoadFailedError", { error: String(e) }))
     }
-  }, [])
+  }, [t])
 
   // Scoped to Journal routes — Provider is mounted globally in MainLayout so
   // the journal chat providers stay available across navigation, but the
@@ -213,17 +215,17 @@ export function JournalNavProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch(`/api/journal/${entryId}`, { method: "DELETE" })
         if (!res.ok) {
-          setEntriesError(`Delete failed (HTTP ${res.status})`)
+          setEntriesError(t("journal.deleteFailed", { status: res.status }))
           return
         }
         // Collapse the panel if the open entry was the one removed.
         setSelected((cur) => (cur === entryId ? null : cur))
         await loadDates()
       } catch (e) {
-        setEntriesError(`Delete failed: ${String(e)}`)
+        setEntriesError(t("journal.deleteFailedError", { error: String(e) }))
       }
     },
-    [loadDates],
+    [t, loadDates],
   )
 
   const restoreEntry = useCallback(
@@ -231,16 +233,16 @@ export function JournalNavProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch(`/api/journal/${entryId}/restore`, { method: "POST" })
         if (!res.ok) {
-          setEntriesError(`Restore failed (HTTP ${res.status})`)
+          setEntriesError(t("journal.restoreFailed", { status: res.status }))
           return
         }
         setTrashPreview((cur) => (cur === entryId ? null : cur))
         await Promise.all([loadDates(), loadTrash()])
       } catch (e) {
-        setEntriesError(`Restore failed: ${String(e)}`)
+        setEntriesError(t("journal.restoreFailedError", { error: String(e) }))
       }
     },
-    [loadDates, loadTrash],
+    [t, loadDates, loadTrash],
   )
 
   const purgeEntry = useCallback(
@@ -248,16 +250,16 @@ export function JournalNavProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch(`/api/journal/${entryId}?purge=true`, { method: "DELETE" })
         if (!res.ok) {
-          setEntriesError(`Permanent delete failed (HTTP ${res.status})`)
+          setEntriesError(t("journal.purgeFailed", { status: res.status }))
           return
         }
         setTrashPreview((cur) => (cur === entryId ? null : cur))
         await loadTrash()
       } catch (e) {
-        setEntriesError(`Permanent delete failed: ${String(e)}`)
+        setEntriesError(t("journal.purgeFailedError", { error: String(e) }))
       }
     },
-    [loadTrash],
+    [t, loadTrash],
   )
 
   // Toggle the trash view, loading its contents when opening. Side effects stay
