@@ -101,6 +101,7 @@ def test_cache_multipliers_hold_for_every_model_without_published_overrides():
     # 5-minute write is 1.25x input and 1-hour write is 2x input on every
     # current model; a few publish a non-standard cache read multiplier.
     read_overrides = {
+        "claude-fable-5-2": 0.025,
         "claude-fable-5-1": 0.025,
         "claude-opus-5-6": 0.05,
         "claude-sonnet-5-6": 0.05,

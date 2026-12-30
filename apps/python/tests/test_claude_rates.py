@@ -26,6 +26,7 @@ def _reset_warnings():
     "model, expected",
     [
         # (input, output, cache_write_5m, cache_write_1h, cache_read)
+        ("claude-fable-5-2", (8.00, 40.00, 10.00, 16.00, 0.20)),
         ("claude-opus-5-6", (4.00, 20.00, 5.00, 8.00, 0.20)),
         ("claude-sonnet-5-6", (2.00, 10.00, 2.50, 4.00, 0.10)),
         ("claude-opus-5-5", (4.00, 20.00, 5.00, 8.00, 0.20)),

@@ -126,7 +126,7 @@ the total by roughly 12%.
 When a new model appears in that warning, add its id and published rates from
 the [pricing doc](https://platform.claude.com/docs/en/about-claude/pricing.md)
 to `model_rates.json` — check the cache-hit footnotes, since some models
-(Fable 5.1, Opus/Sonnet 5.5 and 5.6) price reads below the standard 0.1x. The same table backs the CLI report and
+(Fable 5.1 and 5.2, Opus/Sonnet 5.5 and 5.6) price reads below the standard 0.1x. The same table backs the CLI report and
 `scripts/sdd_token_cost.py`.
 
 ### 2b. Drift detection — [`apps/python/src/rate_check.py`](../../apps/python/src/rate_check.py)
