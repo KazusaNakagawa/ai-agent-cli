@@ -27,3 +27,12 @@ trafilatura>=1.12
 
 # Claude API briefing cost-verification spike (#204)
 anthropic>=0.40
+
+# Waiting for a patched release (checked 2026-12-30): Dependabot alerts with no
+# fixed version yet, so there is nothing to bump. Re-check only when a release
+# newer than the one named here is out, then recompile and delete the entry.
+# - orjson (via chromadb), latest 3.13.0 is affected: GHSA-x24x-6cph-g679,
+#   GHSA-8w9h-qcf8-jg86, GHSA-xx49-6mph-j9xm. chromadb calls it in its HTTP
+#   server and HTTP clients; this app only uses PersistentClient.
+# - pillow (via matplotlib), latest 13.0.0 is affected: GHSA-rr9w-vmjp-9cg9.
+#   The bug is in ImageMath, which neither this app nor its dependencies use.
